@@ -47,3 +47,43 @@ Relevance: ★★★ core / ★★ supporting / ★ background.
 - **Theme B: Cross-Platform Mobile Performance & Energy:** Empirical studies of Flutter, React Native, and native runtimes (Biørn-Hansen, Willocx, Delia, Ciman).
 - **Theme C: Language Boundary & Interoperability:** Managed runtimes, JNI/FFI transitions, and stage decomposition (Georges, Barrett, ADR-0006).
 - **Theme D: Methodological Rigor & Non-Parametric Statistics:** Pitfalls of naive means, thermal confounding, session-level independence (Georges, Barrett, Cliff, Holm).
+
+---
+
+## Phase 2: Self-adaptive extension (added 2026-11-22)
+Every entry below has a DOI verified against Crossref on 2026-11-22 (`literature/references.bib`).
+`TODO-verify` in the BibTeX = one field (subtitle, volume or given name) not yet seen on the publisher page.
+Relevance notes come from title and venue; confirm against the abstract before citing specific claims.
+
+### Must read (recommended by the co-author)
+| Key | Paper (short) | Theme | Rel. | Status |
+|---|---|---|---|---|
+| camara2026uncertainty | Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap (ACM TAAS, in press 2026) | uncertainty interaction, SAS | ★★★ | **to-read** (full text not openly accessible: ask the co-author for the accepted manuscript; the co-author is one of its authors) |
+| li2024generative | Generative AI for Self-Adaptive Systems: State of the Art and Research Roadmap (ACM TAAS 19(3), 2024) | SAS roadmap | ★★ | **to-read** (open on arXiv: 2512.04680) |
+| camara2022addressing | Addressing the Uncertainty Interaction Problem (MODELS 2022), open-access precursor of the roadmap | uncertainty interaction | ★★★ | skimmed (full text read by a research agent; author to re-read; note in `notes/camara2022addressing.md`) |
+
+### Candidate related work
+| Key | Paper (short) | Theme | Rel. | Status |
+|---|---|---|---|---|
+| taylor2018adaptive | Adaptive DL model selection on embedded systems (LCTES 2018) | runtime configuration selection | ★★★ | to-read |
+| fang2018nestdnn | NestDNN (MobiCom 2018) | resource-aware adaptive on-device DL | ★★ | to-read (TODO-verify) |
+| jeong2022band | Band: multi-DNN inference on heterogeneous mobile processors (MobiSys 2022) | processor/delegate selection | ★★★ | to-read (TODO-verify) |
+| xu2022litereconfig | LiteReconfig (EuroSys 2022) | runtime reconfiguration on mobile GPUs | ★★★ | to-read (TODO-verify) |
+| kephart2003vision | The Vision of Autonomic Computing (IEEE Computer 2003) | MAPE-K origin | ★★ | to-read |
+| weyns2020introduction | An Introduction to Self-adaptive Systems (Wiley 2020) | SAS textbook | ★★ | to-read |
+| esfahani2013uncertainty | Uncertainty in Self-Adaptive Software Systems (SEfSAS II, 2013) | uncertainty sources | ★★ | to-read (TODO-verify) |
+| mahdavihezavehi2017classification | Classification framework of uncertainty in SAS (2017) | uncertainty taxonomy | ★★ | to-read (TODO-verify) |
+| page1954continuous | Continuous Inspection Schemes (Biometrika 1954) | CUSUM / change detection | ★★ | to-read |
+| decan2021what | Package dependencies and semantic versioning (TSE 2021) | dependency drift | ★★ | to-read |
+| raemaekers2017semantic | Breaking changes in the Maven repository (JSS 2017) | dependency drift | ★★ | to-read (TODO-verify) |
+| dinucci2017software | Software-based energy profiling of Android apps (SANER 2017) | energy measurement validity | ★★ | to-read |
+| hoque2015modeling | Modeling, profiling and debugging mobile energy (CSUR 2015) | energy measurement | ★★ | to-read |
+
+### Seen but not added to the .bib
+- Vaidhyanathan et al., "Mitigating Uncertainty Interactions in GenAI-based Adaptive Systems", arXiv:2610.08881 (2026). The arXiv comment says ACSOS 2026; the DOI is not verified. Read it before deciding.
+
+### Gaps still open (search queries)
+1. Performance regressions caused by dependency updates. No peer-reviewed study found yet; Decan & Mens and Raemaekers et al. cover functional/API breakage only.
+2. The original Page-Hinkley reference (Hinkley 1970/1971) and its use for concept drift: verify before citing.
+3. AsyMo and other asymmetric-core mobile inference schedulers (not searched).
+4. Accuracy of Android `CURRENT_NOW` / charge counter compared with external monitors.
