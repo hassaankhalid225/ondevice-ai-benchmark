@@ -1,0 +1,134 @@
+# Phase 2 machine-readable protocol: self-adaptive extension (ADR-0011..0014).
+# Phase 1 protocol (benchmark-spec/protocol.yaml v0.3.0) is FROZEN and unchanged.
+# Any change → new ADR + bump `version` (semver: MAJOR = incomparable data, MINOR = new configs/scenarios, PATCH = clarifications).
+#
+# Values marked `null  # TBD` are pre-registration parameters: the author fixes them (dated, in an ADR)
+# BEFORE the campaign. The app's campaign mode and `benchkit` refuse to run while any is null.
+version: "1.0.0"
+protocol_id: adaptive
+status: draft                                   # draft → frozen (set when all TBDs are fixed; ADR)
+phase1_protocol: { file: protocol.yaml, version: "0.3.0", pooling: forbidden }
+
+platform: flutter                               # adaptive mode exists only in the Flutter app
+reference_platform: android_native              # reference implementation for the native pre-processing path (parity)
+
+models:                                         # ids must exist in models/manifest.yaml (same bytes as Phase 1)
+  - mobilenetv3_large
+  - efficientdet_lite0
+  - mobilebert_qa
+
+runtime:
+  name: litert
+  plugin: tflite_flutter
+  plugin_version: "0.12.1"
+  expected_litert_version: "2.20.0"             # baseline build; verified at runtime by the fingerprint (ADR-0013)
+
+# ---------------------------------------------------------------- configuration space (ADR-0012)
+config_space:
+  delegates: [cpu, gpu, nnapi]                  # nnapi only if the binding exposes it (not in tflite_flutter 0.12.1)
+  threads: [1, 2, 4]                            # CPU delegate only; requires working XNNPACK thread options (see ADR-0012)
+  precisions: [fp32, int8]
+  preprocess_paths:
+    vision: [dart, native]                      # dart = `image` package (Phase 1 path); native = platform channel (harness-contract §7)
+    text: [dart]                                # tokenization stays in Dart (Phase 1: < 0.5 ms)
+  # config_id = <delegate+threads>_<precision>_<preprocess>, e.g. cpu4_fp32_native, gpu_int8_dart, cpudef_fp32_dart
+  #   cpudef = plugin defaults (no thread/delegate options set by the app); used only by the `default` controller
+  config_id_pattern: "^(cpu[124]|cpudef|gpu|nnapi)_(fp32|int8)_(dart|native)$"
+  constraints:
+    memory_cap_mib: null                        # TBD: hard PSS cap for any configuration
+    accuracy_guard_min_agreement_pct: null      # TBD: int8 output_digest agreement with fp32 on calibration inputs
+
+# ---------------------------------------------------------------- controllers
+controllers:
+  fixed:        { description: "one configuration held constant; used only in the calibration sweep" }
+  default:      { config_id: cpudef_fp32_dart, description: "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32, Dart pre-processing" }
+  best_static:  { source: calibration_sweep, rule: "lowest median end_to_end_ms in the steady scenario per device × model, subject to constraints" }
+  adaptive:     { description: "MAPE-K loop (ADR-0012), drift detection (ADR-0013)" }
+  oracle:       { source: calibration_sweep, rule: "best feasible configuration for each scenario phase, switched on the known scenario timeline; upper bound, not deployable" }
+
+# ---------------------------------------------------------------- scenarios
+scenarios:
+  steady:
+    description: "no perturbation"
+  drift_injected:
+    description: "dependency drift injected without informing the loop (ADR-0013)"
+    injections:
+      thread_default:  { at_iteration: null, detail: "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint unchanged at start" }   # TBD
+      runtime_version: { at_iteration: 0, detail: "app built with the drift flavor linking a different LiteRT build; visible to the start-up fingerprint" }
+  background_load:
+    description: "CPU stressor in a separate app process (:stress), fixed thread count, on during a window"
+    stress_threads: null                        # TBD
+    window: { start_iteration: null, end_iteration: null }   # TBD
+  thermal:
+    description: "device pre-heated before the run; thermal_status logged per iteration"
+    preheat_until_status: moderate
+    preheat_max_seconds: 900
+
+# ---------------------------------------------------------------- run structure
+calibration:                                    # offline sweep → knowledge base, best_static, oracle (ADR-0012)
+  configs: all_feasible                         # feasibility probe at start (delegate support, memory cap, accuracy guard)
+  warmup_iterations: 20
+  measure_iterations: 100
+  sessions: 3                                   # calibration sessions are never reused as evaluation sessions
+  scenarios: [steady, background_load, thermal] # oracle needs the best config under each condition
+
+evaluation:
+  controllers: [default, best_static, adaptive, oracle]
+  scenarios: [steady, drift_injected, background_load, thermal]
+  iterations_per_run: null                      # TBD: inferences per (controller, scenario) run, e.g. 1000
+  warmup_rule: "no iterations discarded in adaptive evaluation runs (start-up adaptation is part of the result); stage-time summaries also reported for the last 50% of each run"
+  sessions_per_cell: 8                          # same as Phase 1 (ADR-0007)
+  order: "controllers × scenarios shuffled per session with seed order_seed_base + session; scenario blocks alternate first controller across sessions"
+  order_seed_base: 20270101
+  cooldown_seconds: 60
+  max_thermal_status_to_start: light            # except the thermal scenario
+  device_charging: true                         # latency runs plugged; energy runs separate (below)
+
+# ---------------------------------------------------------------- MAPE-K parameters (ADR-0012, ADR-0013)
+monitor:
+  stage_timers: [decode, preprocess, ffi_marshal, kernel, postprocess, end_to_end]
+  pss_every_n_iterations: 10
+  thermal_every_n_iterations: 10
+  bg_cpu_every_n_iterations: 10
+
+planner:
+  algorithm: null                               # TBD: discounted_ucb | epsilon_greedy (fix after synthetic-trace tests)
+  exploration_budget_pct: null                  # TBD: max share of inferences off the incumbent
+  discount: null                                # TBD
+  switch_horizon_iterations: null               # TBD: H, expected saving must exceed switch cost over H
+  min_dwell_iterations: null                    # TBD: D, hysteresis
+  min_improvement_pct: null                     # TBD: h, hysteresis
+
+drift_detection:
+  method: page_hinkley                          # two-sided, on log latency, one detector per stage
+  stages: [preprocess, ffi_marshal, kernel, postprocess, end_to_end]
+  delta: null                                   # TBD: calibrated on steady traces
+  lambda: null                                  # TBD: calibrated for target false-alarm rate
+  target_false_alarms_per_1000: null            # TBD (H-A2)
+  grace_iterations: null                        # TBD: after a switch or alarm
+  offline_alternative: cusum                    # sensitivity analysis only
+
+# ---------------------------------------------------------------- energy (ADR-0014)
+energy:
+  method_preference: [current_voltage, charge_counter]   # per device, decided by the energy probe
+  probe: { sample_interval_ms: 100, idle_seconds: 120, load_seconds: 120 }
+  run_seconds: 600
+  idle_baseline_seconds: 600
+  sample_interval_ms: 1000
+  device_unplugged: true
+  usb_connected: false
+  battery_window_pct: [50, 90]
+
+exclusion:
+  thermal_status_at_or_above: severe            # not applied in the thermal scenario, where status is the condition
+
+analysis:                                       # same standards as Phase 1 (ADR-0005, ADR-0007)
+  unit_of_analysis: session_median
+  alpha: 0.05
+  multiple_comparison: holm
+  bootstrap_resamples: 10000
+  bootstrap_seed: 42
+  practical_effect:
+    min_abs_cliffs_delta: 0.33
+    median_ratio_band: [0.95, 1.05]
+  equivalence: { method: tost, band: [0.95, 1.05] }

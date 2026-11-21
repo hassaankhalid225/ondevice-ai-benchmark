@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hassaankhalid225/ondevice-ai-benchmark/benchmark-spec/result-schema.json",
   "title": "Benchmark iteration record",
-  "description": "One JSON object per line (JSONL). One record = one iteration of one configuration in one session.",
+  "description": "One JSON object per line (JSONL). One record = one iteration of one configuration in one session. Schema 1.1 = Phase 1 (protocol v0.3.0, frozen). Schema 1.2 = Phase 2 (protocol-adaptive v1.0.0, ADR-0011..0014): adds optional fields only, so every 1.1 record stays valid.",
   "type": "object",
   "required": [
     "schema_version", "protocol_version", "run_id", "timestamp_utc",
@@ -11,7 +11,7 @@
     "session", "phase", "iteration", "input_index", "status"
   ],
   "properties": {
-    "schema_version": { "const": "1.1" },
+    "schema_version": { "enum": ["1.1", "1.2"] },
     "protocol_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
     "run_id": { "type": "string", "minLength": 8, "description": "UUID per (session, config)" },
     "timestamp_utc": { "type": "string", "format": "date-time" },
@@ -35,10 +35,10 @@
     "model_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
     "precision": { "enum": ["fp32", "fp16", "int8"] },
     "delegate": { "enum": ["cpu", "gpu", "nnapi", "coreml"] },
-    "threads": { "type": "integer", "minimum": 1 },
+    "threads": { "type": "integer", "minimum": -1, "not": { "const": 0 }, "description": "Requested CPU threads; -1 = runtime/plugin default (schema 1.2, `default` controller only)" },
 
     "session": { "type": "integer", "minimum": 1 },
-    "phase": { "enum": ["cold_start", "warmup", "measure", "sustained", "energy", "idle"] },
+    "phase": { "enum": ["cold_start", "warmup", "measure", "sustained", "energy", "idle", "probe"], "description": "probe (schema 1.2) = start-up fingerprint / feasibility probe record" },
     "iteration": { "type": "integer", "minimum": 0 },
     "input_index": { "type": "integer", "minimum": 0 },
     "status": { "enum": ["ok", "error", "unsupported"] },
@@ -61,12 +61,78 @@
     "is_charging": { "type": ["boolean", "null"] },
     "thermal_status": { "enum": ["none", "light", "moderate", "severe", "critical", "emergency", "shutdown", "unknown", null] },
 
-    "output_digest": { "type": ["string", "null"], "description": "Parity check value (see docs/03-metrics.md)" }
+    "output_digest": { "type": ["string", "null"], "description": "Parity check value (see docs/03-metrics.md)" },
+
+    "controller": { "enum": ["fixed", "default", "best_static", "adaptive", "oracle"], "description": "1.2: controller that chose the configuration (protocol-adaptive.yaml)" },
+    "scenario": { "enum": ["calibration", "steady", "drift_injected", "background_load", "thermal"], "description": "1.2: uncertainty scenario of the run" },
+    "config_id": { "type": "string", "pattern": "^(cpu[124]|cpudef|gpu|nnapi)_(fp32|int8)_(dart|native)$", "description": "1.2: active configuration at this iteration" },
+    "preprocess_path": { "enum": ["dart", "native"], "description": "1.2: where pre-processing ran" },
+    "decode_ms": { "type": ["number", "null"], "minimum": 0, "description": "1.2: image-decode part of preprocess_ms (vision only)" },
+    "loop_overhead_ms": { "type": ["number", "null"], "minimum": 0, "description": "1.2: MAPE-K monitor+analyze+plan time for this iteration, outside t0..t3; excludes executed switches" },
+    "kb_expected_ms": { "type": ["number", "null"], "minimum": 0, "description": "1.2: knowledge-base expected end_to_end_ms for the active configuration" },
+    "bg_cpu_pct": { "type": ["number", "null"], "minimum": 0, "description": "1.2: CPU load of other processes (covariate)" },
+    "adaptation_event": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["from_config", "to_config", "reason"],
+      "properties": {
+        "from_config": { "type": ["string", "null"] },
+        "to_config": { "type": "string" },
+        "reason": { "enum": ["initial", "explore", "exploit", "drift", "fingerprint_mismatch", "memory_cap", "thermal", "accuracy_guard", "oracle_schedule"] },
+        "switch_cost_ms": { "type": ["number", "null"], "minimum": 0 }
+      },
+      "description": "1.2: set on the first iteration after a configuration switch"
+    },
+    "drift_detected_at": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["iteration", "stage"],
+      "properties": {
+        "iteration": { "type": "integer", "minimum": 0 },
+        "stage": { "enum": ["fingerprint", "preprocess", "ffi_marshal", "kernel", "postprocess", "end_to_end"] },
+        "statistic": { "type": ["number", "null"] },
+        "threshold": { "type": ["number", "null"] },
+        "attribution": { "enum": ["thermal", "background_load", "unknown", null] }
+      },
+      "description": "1.2: set on the iteration at which a drift detector alarmed (ADR-0013)"
+    },
+    "injection": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["type", "active"],
+      "properties": {
+        "type": { "enum": ["thread_default", "runtime_version", "background_load", "thermal"] },
+        "active": { "type": "boolean" },
+        "at_iteration": { "type": ["integer", "null"], "minimum": 0 },
+        "detail": { "type": ["string", "null"] }
+      },
+      "description": "1.2: ground truth of the injected perturbation (for detection delay)"
+    },
+    "runtime_fingerprint": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["litert_version"],
+      "properties": {
+        "litert_version": { "type": ["string", "null"], "description": "TfLiteVersion() of the loaded library" },
+        "lib_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+        "plugin_version": { "type": ["string", "null"] },
+        "threads_configured": { "type": ["integer", "null"] },
+        "threads_observed": { "type": ["integer", "null"], "minimum": 0 },
+        "cpu_wall_ratio": { "type": ["number", "null"], "minimum": 0 }
+      },
+      "description": "1.2: what actually runs (ADR-0013)"
+    },
+    "energy_mj": { "type": ["number", "null"], "description": "1.2: energy over the sample window, current x voltage integration (ADR-0014)" },
+    "charge_uah_delta": { "type": ["number", "null"], "description": "1.2: charge-counter delta over the sample window" },
+    "current_ua": { "type": ["number", "null"] },
+    "voltage_mv": { "type": ["number", "null"], "minimum": 0 },
+    "energy_method": { "enum": ["current_voltage", "charge_counter", "none", null] },
+    "energy_sample_interval_ms": { "type": ["number", "null"], "minimum": 0 }
   },
   "allOf": [
     {
       "if": { "properties": { "status": { "const": "ok" }, "phase": { "enum": ["warmup", "measure"] } } },
       "then": { "required": ["preprocess_ms", "inference_ms", "inference_native_ms", "postprocess_ms", "end_to_end_ms"] }
+    },
+    {
+      "if": { "properties": { "schema_version": { "const": "1.2" } }, "required": ["schema_version"] },
+      "then": { "required": ["controller", "scenario", "config_id", "preprocess_path"] }
     }
   ],
   "additionalProperties": false

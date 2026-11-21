@@ -10,7 +10,8 @@ __version__ = "0.1.0"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "benchmark-spec" / "result-schema.json"
-PROTOCOL_PATH = REPO_ROOT / "benchmark-spec" / "protocol.yaml"
+PROTOCOL_PATH = REPO_ROOT / "benchmark-spec" / "protocol.yaml"  # Phase 1, frozen v0.3.0
+ADAPTIVE_PROTOCOL_PATH = REPO_ROOT / "benchmark-spec" / "protocol-adaptive.yaml"  # Phase 2 (ADR-0011)
 RAW_DIR = REPO_ROOT / "data" / "raw"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
 EXCLUSIONS_PATH = REPO_ROOT / "data" / "exclusions.yaml"
