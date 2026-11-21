@@ -10,10 +10,26 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from . import EXCLUSIONS_PATH, FIGURES_DIR, PROCESSED_DIR, PROTOCOL_PATH, RAW_DIR, TABLES_DIR
+from . import (
+    APP_ASSETS_DIR,
+    EXCLUSIONS_PATH,
+    FIGURES_DIR,
+    PHASE2_FIGURES_DIR,
+    PHASE2_PROCESSED_DIR,
+    PHASE2_RAW_DIR,
+    PHASE2_TABLES_DIR,
+    PROCESSED_DIR,
+    PROTOCOL_PATH,
+    RAW_DIR,
+    TABLES_DIR,
+)
+from . import phase2 as p2
 from .compare import compare_all
 from .figures import make_all
 from .io import apply_exclusions, load_exclusions, load_raw
+from .knowledge_base import build_knowledge_base, load_devices
+from .phase2_figures import make_all_phase2
+from .protocol import load_adaptive_protocol, unresolved_parameters
 from .runner import get_connected_devices, inspect_device, install_apks, preflight_check, run_session
 from .summarize import summarize
 from .validate import validate_tree
@@ -28,7 +44,83 @@ def _load(raw: Path) -> pd.DataFrame:
         sys.exit("Refusing to analyse: synthetic records found in data/raw (see CLAUDE.md rule 7).")
     kept, excluded = apply_exclusions(df, load_exclusions(EXCLUSIONS_PATH))
     print(f"Loaded {len(df):,} records; excluded {len(excluded):,} (data/exclusions.yaml).")
-    return kept
+    phase1 = p2.select_phase1(kept)
+    if len(phase1) != len(kept):
+        print(f"Skipped {len(kept) - len(phase1):,} Phase 2 records (never pooled with Phase 1, ADR-0011).")
+    return phase1
+
+
+def _load_phase2(raw: Path) -> pd.DataFrame:
+    df = load_raw(raw)
+    if df.empty:
+        return df
+    if "synthetic" in df.columns and df["synthetic"].fillna(False).astype(bool).any() and \
+            raw.resolve().is_relative_to(RAW_DIR.resolve()):
+        sys.exit("Refusing to analyse: synthetic records found in data/raw (see CLAUDE.md rule 7).")
+    kept, excluded = apply_exclusions(df, load_exclusions(EXCLUSIONS_PATH))
+    out = p2.select_phase2(kept)
+    print(f"Loaded {len(out):,} Phase 2 records; excluded {len(excluded):,} (data/exclusions.yaml).")
+    return out
+
+
+def _write_json(obj: dict, *paths: Path) -> None:
+    import json
+
+    text = json.dumps(obj, indent=1, ensure_ascii=False) + "\n"
+    for p in paths:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8", newline="\n")
+        print(f"Wrote {p}")
+
+
+def cmd_export_protocol(args: argparse.Namespace) -> int:
+    proto = p2.export_protocol()
+    tbd = unresolved_parameters(proto)
+    if tbd:
+        print(f"Note: {len(tbd)} unresolved (TBD) parameters; the app will refuse campaign runs until fixed.")
+    _write_json(proto, Path(args.out))
+    return 0
+
+
+def cmd_knowledge_base(args: argparse.Namespace) -> int:
+    kb = build_knowledge_base(_load(Path(args.root)), load_devices())
+    print(f"{len(kb['entries'])} entries, {len(kb['switch_costs'])} switch costs, "
+          f"{kb['provenance']['n_source_files']} source files.")
+    _write_json(kb, Path(args.out), *([Path(args.app_copy)] if args.app_copy else []))
+    return 0
+
+
+def cmd_campaign_config(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    df = _load_phase2(root) if root.exists() else pd.DataFrame()
+    cfg = p2.campaign_config(df, load_adaptive_protocol(), load_devices())
+    print(f"best_static: {len(cfg['best_static'])}, oracle schedules: {len(cfg['oracle'])}")
+    _write_json(cfg, Path(args.out), *([Path(args.app_copy)] if args.app_copy else []))
+    return 0
+
+
+def cmd_phase2_analyze(args: argparse.Namespace) -> int:
+    proto = load_adaptive_protocol()
+    a = proto.get("analysis", {})
+    pe = a.get("practical_effect", {})
+    df = _load_phase2(Path(args.root)) if Path(args.root).exists() else pd.DataFrame()
+    if df.empty:
+        print(f"No Phase 2 data under {args.root}. Collect data first (EXP-003).")
+        return 0
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    comps = p2.compare_controllers(df, alpha=a.get("alpha", 0.05), min_abs_delta=pe.get("min_abs_cliffs_delta", 0.33),
+                                   ratio_band=tuple(pe.get("median_ratio_band", (0.95, 1.05))),
+                                   resamples=a.get("bootstrap_resamples", 10_000), seed=a.get("bootstrap_seed", 42))
+    drift = p2.drift_metrics(df, recovery_tolerance=args.recovery_tolerance)
+    over = p2.overhead_metrics(df)
+    for name, frame in (("summary", p2.summarize_phase2(df)), ("controller_comparisons", comps),
+                        ("drift_metrics", drift), ("overhead_metrics", over)):
+        frame.to_csv(out / f"{name}.csv", index=False)
+        print(f"Wrote {len(frame)} rows → {out / f'{name}.csv'}")
+    for p in make_all_phase2(comps, drift, over, Path(args.figures), Path(args.tables)):
+        print(f"Wrote {p}")
+    return 0
 
 
 def _analysis_cfg() -> dict:
@@ -167,6 +259,32 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--arm", default=None, help="optional EXP-002 arm subdirectory (e.g. matched_1t, matched_4t, mmap_4t)")
     r.add_argument("--platform", choices=["both", "flutter", "native"], default="both", help="restrict execution to one platform (e.g. flutter for loader control)")
     r.set_defaults(func=cmd_run)
+
+    # ---------------------------------------------------------------- Phase 2 (ADR-0011..0014)
+    ep = sub.add_parser("export-protocol", help="Phase 2: protocol-adaptive.yaml → app asset protocol.json")
+    ep.add_argument("--out", default=str(APP_ASSETS_DIR / "adaptive" / "protocol.json"))
+    ep.set_defaults(func=cmd_export_protocol)
+
+    kb = sub.add_parser("knowledge-base", help="Phase 2: knowledge base (priors) from Phase 1 raw data")
+    kb.add_argument("root", nargs="?", default=str(RAW_DIR))
+    kb.add_argument("--out", default=str(PHASE2_PROCESSED_DIR / "knowledge_base.json"))
+    kb.add_argument("--app-copy", default=str(APP_ASSETS_DIR / "kb" / "knowledge_base.json"))
+    kb.set_defaults(func=cmd_knowledge_base)
+
+    cc = sub.add_parser("campaign-config", help="Phase 2: best_static / oracle / int8 agreement from calibration runs")
+    cc.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR))
+    cc.add_argument("--out", default=str(PHASE2_PROCESSED_DIR / "campaign.json"))
+    cc.add_argument("--app-copy", default=str(APP_ASSETS_DIR / "adaptive" / "campaign.json"))
+    cc.set_defaults(func=cmd_campaign_config)
+
+    pa = sub.add_parser("phase2-analyze", help="Phase 2: controller comparisons, drift and overhead metrics, figures")
+    pa.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR))
+    pa.add_argument("--out-dir", default=str(PHASE2_PROCESSED_DIR))
+    pa.add_argument("--figures", default=str(PHASE2_FIGURES_DIR))
+    pa.add_argument("--tables", default=str(PHASE2_TABLES_DIR))
+    pa.add_argument("--recovery-tolerance", type=float, required=True,
+                    help="pre-registered tolerance (fraction) for recovery vs oracle, H-A2 (TBD by author)")
+    pa.set_defaults(func=cmd_phase2_analyze)
 
     return p
 

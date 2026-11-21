@@ -1,0 +1,17 @@
+# Device registry for Phase 2 tooling (knowledge base, campaign config).
+# Keys = `device_id` exactly as written in raw records (runtime slug, see docs/04-device-matrix.md).
+# `registry_id` = row in docs/04-device-matrix.md. `tier` ∈ entry | mid | high.
+# `linked_runtime` = LiteRT C library version actually linked per platform in Phase 1, from binary
+#   audits (ADR-0009, ADR-0010). Phase 1 record `runtime_version` fields are NOT trusted for this:
+#   on the Hot 8 the Flutter records say 2.16.1 but the APK links 2.20.0 (ADR-0009).
+# Add a device here when it is registered in docs/04-device-matrix.md. Never invent devices.
+devices:
+  dev-infinix-mobility-limited-infinix-x650c:     # Infinix Hot 8 (runtime slug, ADR-0009)
+    registry_id: dev-infinix-x650c
+    tier: entry
+    linked_runtime: { flutter: "2.20.0", android_native: "2.16.1", source: "ADR-0009 APK audit" }
+  dev-infinix-x6515:                              # Infinix Smart 7
+    registry_id: dev-infinix-x6515
+    tier: entry
+    linked_runtime: { flutter: "2.20.0", android_native: "2.20.0", source: "ADR-0010 (native pinned to litert 1.4.0)" }
+  # TODO(author): mid and high tier devices for Phase 2 (P2-M4)

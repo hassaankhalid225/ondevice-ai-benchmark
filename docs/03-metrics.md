@@ -73,3 +73,24 @@ This is a **proxy**, with coarse resolution. Report it as such.
 | Field | Definition |
 |---|---|
 | `output_digest` | top-1 class id (cls) / count of boxes with score ≥ 0.5 (det) / answer span (qa) |
+
+---
+
+## Phase 2 metrics (protocol-adaptive v1.0.0, schema 1.2)
+Phase 1 definitions above are frozen. In Phase 2, t0 = encoded input already in memory on both
+pre-processing paths (harness-contract §7.2), so Phase 2 `preprocess_ms` is not comparable with Phase 1.
+
+| Field / metric | Definition |
+|---|---|
+| `decode_ms` | image decode only, inside `preprocess_ms` (Dart: `decodeImage`; native: `BitmapFactory.decodeByteArray`, timed in Kotlin) |
+| `ffi_marshal` (detector stage) | `inference_ms − inference_native_ms` (= Phase 1 `boundary_overhead_ms`) |
+| `loop_overhead_ms` | MAPE-K monitor + analyze + plan time after t3 for one inference; excludes executed switches |
+| `adaptation_event.switch_cost_ms` | time to build the new interpreter (delegate init included); 0 for a pre-processing-path switch |
+| `runtime_fingerprint.threads_observed` | process thread-count increase over interpreter creation + 1 (CPU configs); an estimate |
+| `runtime_fingerprint.cpu_wall_ratio` | process CPU time / wall time over 20-inference windows |
+| detection delay | inferences (and Σ `end_to_end_ms`) from `injection.at_iteration` to the first `drift_detected_at.iteration` at or after it |
+| false alarms | detections before the injection (drift runs) and all detections in steady runs, per 1,000 inferences |
+| recovery | inferences from injection until the 20-inference rolling median of `end_to_end_ms` is within (1 + tolerance) × the oracle's post-injection median (tolerance pre-registered, H-A2₃) |
+| `energy_mj` | Σ \|I\| × V × Δt per sample window (ADR-0014); whole-device |
+| energy per inference | Σ `energy_mj` of a run / number of measure inferences in it; idle baseline reported separately |
+| overhead share | median over a run of `loop_overhead_ms / end_to_end_ms` × 100 |

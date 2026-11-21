@@ -2,10 +2,11 @@
 PY ?= python
 BENCH = PYTHONPATH=analysis $(PY) -m benchkit
 
-.PHONY: help test lint validate summarize compare figures analyze paper clean devices check install run
+.PHONY: help test lint validate summarize compare figures analyze paper clean devices check install run \n	phase2-assets phase2-campaign phase2-analyze phase2-paper
 
 help:
 	@echo "make test | lint | validate | summarize | compare | figures | analyze | devices | check | install | run | paper | clean"
+	@echo "Phase 2: make phase2-assets | phase2-campaign | phase2-analyze RECOVERY_TOL=<fraction> | phase2-paper"
 
 devices:         ## list and inspect connected ADB devices
 	$(BENCH) devices
@@ -46,3 +47,19 @@ paper:           ## needs a TeX distribution with latexmk (or upload paper/ to O
 clean:
 	rm -f data/processed/*.csv
 	cd paper && latexmk -C || true
+
+# ---------------------------------------------------------------- Phase 2 (ADR-0011..0014)
+phase2-assets:   ## protocol.json + knowledge base (priors from Phase 1 raw data) → app assets
+	$(BENCH) export-protocol
+	$(BENCH) knowledge-base data/raw
+
+phase2-campaign: ## best_static / oracle / int8 agreement from Phase 2 calibration runs → app asset
+	$(BENCH) validate data/raw/phase2
+	$(BENCH) campaign-config data/raw/phase2
+
+phase2-analyze:  ## controller comparisons, drift + overhead metrics, paper-phase2 figures/tables
+	$(BENCH) validate data/raw/phase2
+	$(BENCH) phase2-analyze data/raw/phase2 --recovery-tolerance $(RECOVERY_TOL)
+
+phase2-paper:    ## build paper-phase2/main.pdf (or upload paper-phase2/ to Overleaf)
+	cd paper-phase2 && latexmk -pdf -interaction=nonstopmode main.tex

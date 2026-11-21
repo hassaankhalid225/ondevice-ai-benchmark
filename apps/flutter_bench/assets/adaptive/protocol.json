@@ -1,0 +1,217 @@
+{
+ "version": "1.0.0",
+ "protocol_id": "adaptive",
+ "status": "draft",
+ "phase1_protocol": {
+  "file": "protocol.yaml",
+  "version": "0.3.0",
+  "pooling": "forbidden"
+ },
+ "platform": "flutter",
+ "reference_platform": "android_native",
+ "models": [
+  "mobilenetv3_large",
+  "efficientdet_lite0",
+  "mobilebert_qa"
+ ],
+ "runtime": {
+  "name": "litert",
+  "plugin": "tflite_flutter",
+  "plugin_version": "0.12.1",
+  "expected_litert_version": "2.20.0"
+ },
+ "config_space": {
+  "delegates": [
+   "cpu",
+   "gpu",
+   "nnapi"
+  ],
+  "threads": [
+   1,
+   2,
+   4
+  ],
+  "precisions": [
+   "fp32",
+   "int8"
+  ],
+  "preprocess_paths": {
+   "vision": [
+    "dart",
+    "native"
+   ],
+   "text": [
+    "dart"
+   ]
+  },
+  "config_id_pattern": "^(cpu[124]|cpudef|gpu|nnapi)_(fp32|int8)_(dart|native)$",
+  "constraints": {
+   "memory_cap_mib": null,
+   "accuracy_guard_min_agreement_pct": null
+  }
+ },
+ "controllers": {
+  "fixed": {
+   "description": "one configuration held constant; used only in the calibration sweep"
+  },
+  "default": {
+   "config_id": "cpudef_fp32_dart",
+   "description": "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32, Dart pre-processing"
+  },
+  "best_static": {
+   "source": "calibration_sweep",
+   "rule": "lowest median end_to_end_ms in the steady scenario per device × model, subject to constraints"
+  },
+  "adaptive": {
+   "description": "MAPE-K loop (ADR-0012), drift detection (ADR-0013)"
+  },
+  "oracle": {
+   "source": "calibration_sweep",
+   "rule": "best feasible configuration for each scenario phase, switched on the known scenario timeline; upper bound, not deployable"
+  }
+ },
+ "scenarios": {
+  "steady": {
+   "description": "no perturbation"
+  },
+  "drift_injected": {
+   "description": "dependency drift injected without informing the loop (ADR-0013)",
+   "injections": {
+    "thread_default": {
+     "at_iteration": null,
+     "detail": "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint unchanged at start"
+    },
+    "runtime_version": {
+     "at_iteration": 0,
+     "detail": "app built with the drift flavor linking a different LiteRT build; visible to the start-up fingerprint"
+    }
+   }
+  },
+  "background_load": {
+   "description": "CPU stressor in a separate app process (:stress), fixed thread count, on during a window",
+   "stress_threads": null,
+   "window": {
+    "start_iteration": null,
+    "end_iteration": null
+   }
+  },
+  "thermal": {
+   "description": "device pre-heated before the run; thermal_status logged per iteration",
+   "preheat_until_status": "moderate",
+   "preheat_max_seconds": 900
+  }
+ },
+ "calibration": {
+  "configs": "all_feasible",
+  "warmup_iterations": 20,
+  "measure_iterations": 100,
+  "sessions": 3,
+  "scenarios": [
+   "steady",
+   "background_load",
+   "thermal"
+  ]
+ },
+ "evaluation": {
+  "controllers": [
+   "default",
+   "best_static",
+   "adaptive",
+   "oracle"
+  ],
+  "scenarios": [
+   "steady",
+   "drift_injected",
+   "background_load",
+   "thermal"
+  ],
+  "iterations_per_run": null,
+  "warmup_rule": "no iterations discarded in adaptive evaluation runs (start-up adaptation is part of the result); stage-time summaries also reported for the last 50% of each run",
+  "sessions_per_cell": 8,
+  "order": "controllers × scenarios shuffled per session with seed order_seed_base + session; scenario blocks alternate first controller across sessions",
+  "order_seed_base": 20270101,
+  "cooldown_seconds": 60,
+  "max_thermal_status_to_start": "light",
+  "device_charging": true
+ },
+ "monitor": {
+  "stage_timers": [
+   "decode",
+   "preprocess",
+   "ffi_marshal",
+   "kernel",
+   "postprocess",
+   "end_to_end"
+  ],
+  "pss_every_n_iterations": 10,
+  "thermal_every_n_iterations": 10,
+  "bg_cpu_every_n_iterations": 10
+ },
+ "planner": {
+  "algorithm": null,
+  "exploration_budget_pct": null,
+  "discount": null,
+  "switch_horizon_iterations": null,
+  "min_dwell_iterations": null,
+  "min_improvement_pct": null
+ },
+ "drift_detection": {
+  "method": "page_hinkley",
+  "stages": [
+   "preprocess",
+   "ffi_marshal",
+   "kernel",
+   "postprocess",
+   "end_to_end"
+  ],
+  "delta": null,
+  "lambda": null,
+  "target_false_alarms_per_1000": null,
+  "grace_iterations": null,
+  "offline_alternative": "cusum"
+ },
+ "energy": {
+  "method_preference": [
+   "current_voltage",
+   "charge_counter"
+  ],
+  "probe": {
+   "sample_interval_ms": 100,
+   "idle_seconds": 120,
+   "load_seconds": 120
+  },
+  "run_seconds": 600,
+  "idle_baseline_seconds": 600,
+  "sample_interval_ms": 1000,
+  "device_unplugged": true,
+  "usb_connected": false,
+  "battery_window_pct": [
+   50,
+   90
+  ]
+ },
+ "exclusion": {
+  "thermal_status_at_or_above": "severe"
+ },
+ "analysis": {
+  "unit_of_analysis": "session_median",
+  "alpha": 0.05,
+  "multiple_comparison": "holm",
+  "bootstrap_resamples": 10000,
+  "bootstrap_seed": 42,
+  "practical_effect": {
+   "min_abs_cliffs_delta": 0.33,
+   "median_ratio_band": [
+    0.95,
+    1.05
+   ]
+  },
+  "equivalence": {
+   "method": "tost",
+   "band": [
+    0.95,
+    1.05
+   ]
+  }
+ }
+}

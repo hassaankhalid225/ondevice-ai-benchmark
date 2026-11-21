@@ -1,0 +1,10 @@
+{
+ "device_class": {
+  "dev-infinix-mobility-limited-infinix-x650c": "entry",
+  "dev-infinix-x6515": "entry"
+ },
+ "best_static": {},
+ "oracle": {},
+ "int8_agreement_pct": {},
+ "source": "benchkit campaign-config from Phase 2 calibration records (controller=fixed)"
+}
