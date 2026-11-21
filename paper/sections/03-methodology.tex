@@ -6,7 +6,7 @@ Following a protocol fixed prior to data collection and versioned in our public 
 We evaluate four experimental factors (Table~\ref{tab:factors}) across two distinct physical entry-tier Android smartphones:
 \begin{enumerate}
     \item \textbf{Infinix Hot~8 (\texttt{dev-infinix-x650c}):} MediaTek Helio~P22 MT6765 (octa-core Cortex-A53 up to $2.0$\,GHz), PowerVR Rogue GE8320 GPU, $3.7$\,GB RAM, Android~9 / API~28.
-    \item \textbf{Infinix Smart~7 (\texttt{dev-infinix-x6515}):} MediaTek Helio~A22 MT6761 (quad-core Cortex-A53 up to $2.0$\,GHz), PowerVR Rogue GE8300 GPU, $3.6$\,GB RAM, Android~12 / API~31.
+    \item \textbf{Infinix Smart~7 (\texttt{dev-infinix-x6515}):} MediaTek Helio~A22 MT6761 (quad-core Cortex-A53 up to $2.0$\,GHz), PowerVR Rogue GE8300 GPU, $3.7$\,GB RAM, Android~12 / API~31.
 \end{enumerate}
 Evaluating two separate entry-tier SoC microarchitectures and Android OS branches allows us to verify whether observed overheads stem from framework architecture rather than single-device silicon artifacts. On API~28/31, Flutter~3.44.5's Impeller renderer falls back from Vulkan to OpenGL~ES~\cite{flutterimpeller2025}, matching entry-tier deployment constraints.
 
@@ -34,7 +34,7 @@ Baselines & 10 alternating cold launches and 2\,s settled idle PSS trials/stack 
 \subsection{Benchmark Harnesses and Parity Contract}
 Both Android applications enforce a symmetric \textit{Harness Contract}:
 \begin{itemize}
-    \item \textbf{Cryptographic Pinning and Functional Parity:} All six model flatbuffers (total $54.74$\,MB; Table~\ref{tab:models}) are verified at startup via full 64-character SHA-256 digests archived in the repository manifest, aborting on mismatch. Per-input output digests (top-1 index, box count at $\ge 0.5$ confidence, or answer token span) matched $50/50$ inputs across all $10$ mutually supported configurations ($500/500$ agreement).
+    \item \textbf{Cryptographic Pinning and Functional Parity:} All six model flatbuffers (total $54.74$\,MB; Table~\ref{tab:models}) are verified at startup via full 64-character SHA-256 digests archived in the repository manifest, aborting on mismatch. Per-input output digests (top-1 index, box count at $\ge 0.5$ confidence, or answer token span) matched $50/50$ inputs across all $10$ mutually supported configurations on each device ($500/500$ per device; $1{,}000/1{,}000$ overall).
     \item \textbf{Canonical Inputs and Idiomatic Codecs:} Both stacks consume the exact 50 JPEG images and 50 SQuAD token tuples sequentially. Reflecting idiomatic production practice, Flutter decodes JPEG images, resizes bilinearly, and normalizes tensors in pure Dart (\texttt{image}~4.3.0), whereas Native Android invokes framework \texttt{BitmapFactory} and \texttt{Bitmap.createScaledBitmap}.
     \item \textbf{Timing Isolation and Release Builds:} Disk I/O, logging, and forced GC are excluded from timed sections; records buffer in RAM and flush post-run in release binaries (\texttt{flutter build apk -{}-release} and R8-minified APK).
 \end{itemize}
@@ -63,7 +63,7 @@ MobileBERT-QA & $[1,384]$       & INT8 & 5.06  & \texttt{79471b95} & \cite{sun20
 Although both apps initially declared TensorFlow Lite~2.16.1, post-build APK disassembly uncovered three consequential ecosystem divergences inherent to default \texttt{pub.dev} versus Maven dependencies:
 \begin{enumerate}
     \item \textbf{Upstream Runtime and XNNPACK Thread Drift:} Native pins \texttt{org.tensorflow:\allowbreak tensorflow-lite:2.16.1} ($3.40$\,MB JNI binary on \texttt{arm64-v8a}) with explicit 4-thread XNNPACK (\texttt{setNumThreads(4)}), whereas Flutter's \texttt{tflite\_flutter}~0.12.1 pulls \texttt{com.google.ai.edge.litert:\allowbreak litert:1.4.0} (\texttt{2.20.0} C library, $4.32$\,MB) and initializes \texttt{XNNPackDelegate()} with \texttt{nullptr} options alongside \texttt{threads=4}, causing predominantly single-threaded CPU execution in Flutter versus 4-core Native execution. This applies to the Infinix Hot~8 campaign; for the Infinix Smart~7 campaign, the Native app was rebuilt against \texttt{com.google.ai.edge.litert:\allowbreak litert:1.4.0}, so both stacks link the same \texttt{2.20.0} C library on that device while Flutter keeps its default XNNPACK options. Raw measurements were kept immutable, and this mechanism is analyzed explicitly rather than masked.
-    \item \textbf{Delegate Coverage Gaps:} \texttt{tflite\_flutter} exposes no Dart FFI NNAPI wrapper, emitting \texttt{unsupported} across all six NNAPI runs, while PowerVR~GE8320 rejects MobileNetV3-Large GPU shaders on both stacks.
+    \item \textbf{Delegate Coverage Gaps:} \texttt{tflite\_flutter} exposes no Dart FFI NNAPI wrapper, emitting \texttt{unsupported} across all six NNAPI runs, while the PowerVR~GE8320 (Hot~8) and GE8300 (Smart~7) GPUs reject MobileNetV3-Large GPU shaders on both stacks. Native NNAPI initializes on both devices for EfficientDet-Lite0 and MobileBERT-QA.
     \item \textbf{Asset Memory Allocation:} Flutter \texttt{Interpreter.fromAsset()} reads assets via Dart \texttt{rootBundle} into an unfreed \texttt{calloc<Uint8>} heap buffer in \texttt{Model.fromBuffer()}, whereas Native maps assets read-only via \texttt{FileChannel.map()} (\texttt{mmap}).
 \end{enumerate}
 
@@ -98,7 +98,8 @@ $T_{\mathrm{cold}}$ & \texttt{cold\_start\_ms} & Force-stopped \texttt{am start 
 \end{table}
 
 \subsection{Execution Protocol, Data Hygiene, and Statistical Analysis}
-Eight alternating sessions (odd: Flutter first; even: Native first) shuffled all 18 configurations with seed $S = 20261109 + \text{session}$, separated by mandatory 60\,s cooldowns under locked display wake-lock and radio lockdown. All retained records stayed at nominal thermal status (\texttt{none}). Table~\ref{tab:exclusions} accounts for all $24{,}020$ raw records ($283$ JSONL files) and our versioned exclusions.
+Eight alternating sessions (odd: Flutter first; even: Native first) shuffled all 18 configurations with seed $S = 20261109 + \text{session}$, separated by mandatory 60\,s cooldowns under locked display wake-lock and radio lockdown. % corrected 2026-11-22 (ADR-0015, full audit)
+All retained records stayed at nominal thermal status (\texttt{none}) on both devices. Table~\ref{tab:exclusions} accounts for all $47{,}156$ raw records ($571$ JSONL files) and our versioned exclusions.
 
 \begin{table}[t]
 \caption{Raw Data Accounting and Audit Exclusion Flow}
@@ -109,23 +110,23 @@ Eight alternating sessions (odd: Flutter first; even: Native first) shuffled all
 \toprule
 \textbf{Cohort / Filter Stage} & \textbf{Records} & \textbf{Scope} & \textbf{Disposition / Reason} \\
 \midrule
-Raw captured records & 24,020 & 283 files & 23,980 benchmark + 40 cold/idle baseline \\
-Excluded clock glitches & $-840$ & 7 Native runs & MT6765 clock-delta sentinel ($9.22{\times}10^{15}$\,ms) \\
+Raw captured records & 47,156 & 571 files & Hot~8: 24,020 (283 files); Smart~7: 23,136 (288 files) \\
+Excluded clock glitches & $-840$ & 7 Native runs & Hot~8 only: MT6765 clock-delta sentinel ($9.22{\times}10^{15}$\,ms) \\
 \midrule
-Retained valid dataset & 23,180 & Analysis input & Comprising exact breakdown below: \\
-\quad Measured (\texttt{ok}) & 19,200 & 192 runs & 11,200 Native; 8,000 Flutter \\
-\quad Warm-up (\texttt{ok}) & 3,840 & 192 runs & 2,240 Native; 1,600 Flutter ($T_{\mathrm{load}}$ at iter.~0) \\
-\quad Baseline launches & 40 & 20 trials & 20 \texttt{cold\_start} + 20 \texttt{idle} (10/stack) \\
-\quad Delegate \texttt{unsupported} & 96 & Non-shared & 35 Native; 61 Flutter (NNAPI / MN3-GPU) \\
-\quad Initial dtype errors & 4 & Session~1 & Native INT8 schema errors fixed before S2 \\
+Retained valid dataset & 46,316 & Analysis input & Comprising exact breakdown below: \\
+\quad Measured (\texttt{ok}) & 38,400 & 384 runs & 22,400 Native; 16,000 Flutter \\
+\quad Warm-up (\texttt{ok}) & 7,680 & 384 runs & 4,480 Native; 3,200 Flutter ($T_{\mathrm{load}}$ at iter.~0) \\
+\quad Baseline launches & 40 & 20 trials & Hot~8 only: 20 \texttt{cold\_start} + 20 \texttt{idle} (10/stack) \\
+\quad Delegate \texttt{unsupported} & 192 & Non-shared & 67 Native; 125 Flutter (NNAPI / MN3-GPU) \\
+\quad Initial dtype errors & 4 & Session~1 & Hot~8 Native INT8 schema errors fixed before S2 \\
 \bottomrule
 \end{tabular}
 }
 \end{table}
 
-To prevent pseudo-replication across correlated iterations, inferential tests operate strictly on independent \textbf{session medians} $\tilde{X}_{c,s} = \operatorname{median}_{i=1..100}\{x_{c,s,i}\}$, yielding $n_F = 8$ and $n_N \in \{5, 7, 8\}$ across the 10 mutually supported configurations (collapsing duplicate Session-7 Native runs to one session median), plus $n=10$ launches. We apply two-sided Mann--Whitney~$U$ tests with Holm--Bonferroni correction per RQ family ($\alpha=0.05$), Cliff's dominance~$\delta$~\cite{cliff1993dominance}, and 10,000-resample bootstrap 95\% confidence intervals on the median ratio $\mathcal{R} = \operatorname{median}(\tilde{X}_F)/\operatorname{median}(\tilde{Y}_N)$.
+To prevent pseudo-replication across correlated iterations, inferential tests operate strictly on independent \textbf{session medians} $\tilde{X}_{c,s} = \operatorname{median}_{i=1..100}\{x_{c,s,i}\}$, yielding $n_F = 8$ throughout, $n_N = 8$ on the Smart~7 and $n_N \in \{5, 7, 8\}$ on the Hot~8 across the 10 mutually supported configurations per device (collapsing duplicate Session-7 Native runs to one session median), plus $n=10$ launches on the Hot~8. We apply two-sided Mann--Whitney~$U$ tests with Holm--Bonferroni correction per RQ family ($\alpha=0.05$), Cliff's dominance~$\delta$~\cite{cliff1993dominance}, and 10,000-resample bootstrap 95\% confidence intervals on the median ratio $\mathcal{R} = \operatorname{median}(\tilde{X}_F)/\operatorname{median}(\tilde{Y}_N)$.
 
-\textbf{Decision Criteria and Power:} Practical divergence requires $|\delta| \ge 0.33$ and $\text{CI}_{95\%}(\mathcal{R}) \cap [0.95, 1.05] = \emptyset$. Conversely, establishing \textit{equivalence} requires passing a non-parametric multiplicative TOST---two one-sided Mann--Whitney tests against $\mathcal{R} \le 0.95$ and $\mathcal{R} \ge 1.05$ with $p_{\mathrm{TOST}} = \max(p_{>0.95}, p_{<1.05}) < 0.05$---alongside $\text{CI}_{95\%}(\mathcal{R}) \subseteq [0.95, 1.05]$. Under $n_F=8, n_N=5$, two-sided Mann--Whitney~$U$ has a discrete floor $p_{\min} = 0.001554$; in large families (e.g., $M=50$ in RQ2), $(8,5)$ tests fail Holm rejection unless ranked ahead of smaller $p$-values (exact threshold $\alpha/32 = 0.00156$). Table~\ref{tab:hypotheses} defines all evaluated hypotheses.
+\textbf{Decision Criteria and Power:} Practical divergence requires $|\delta| \ge 0.33$ and $\text{CI}_{95\%}(\mathcal{R}) \cap [0.95, 1.05] = \emptyset$. Conversely, establishing \textit{equivalence} requires passing a non-parametric multiplicative TOST---two one-sided Mann--Whitney tests against $\mathcal{R} \le 0.95$ and $\mathcal{R} \ge 1.05$ with $p_{\mathrm{TOST}} = \max(p_{>0.95}, p_{<1.05}) < 0.05$---alongside $\text{CI}_{95\%}(\mathcal{R}) \subseteq [0.95, 1.05]$. Under $n_F=8, n_N=5$, two-sided Mann--Whitney~$U$ has a discrete floor $p_{\min} = 0.001554$; in large families (e.g., $M=100$ in RQ2, pooled over both devices), $(8,5)$ tests fail Holm rejection unless at least $68$ smaller $p$-values are rejected first (exact threshold $\alpha/32 = 0.00156$). Table~\ref{tab:hypotheses} defines all evaluated hypotheses.
 
 \begin{table}[t]
 \caption{Formal Statistical Hypotheses Mapped to RQ Metrics}

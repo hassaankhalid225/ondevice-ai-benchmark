@@ -17,6 +17,14 @@ Sentences now match the generated data; data, analysis, figures and tables are u
 
 The EXP-001 one-pager gained a scope note.
 
+### Paper (full audit, second pass)
+- Every number in Sections III–VII was checked against processed/raw data. Changes:
+  - Table IV now gives the two-device accounting (47,156 / 46,316).
+  - Hot-8-only results are labelled as such, with Smart 7 values added.
+  - Holm p-values were updated for the pooled families (RQ2 M = 100). EfficientDet FP32 CPU on the Hot 8 is now p_Holm = 0.065.
+  - Model-load captions and decision-matrix ranges were corrected.
+- PDF recompiled: 12 pages, 0 overfull boxes. The pre-correction PDF is kept as `paper/main_v0.3.0.pdf` (untracked).
+
 ### Decisions
 - ADR-0015: correct the text before the first public release, as `v0.3.1-multidevice`.
 
