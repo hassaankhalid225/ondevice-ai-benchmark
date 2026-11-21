@@ -28,6 +28,7 @@ from .compare import compare_all
 from .figures import make_all
 from .io import apply_exclusions, load_exclusions, load_raw
 from .knowledge_base import build_knowledge_base, load_devices
+from .paper_macros import phase1_macros, render
 from .phase2_figures import make_all_phase2
 from .protocol import load_adaptive_protocol, unresolved_parameters
 from .runner import get_connected_devices, inspect_device, install_apks, preflight_check, run_session
@@ -96,6 +97,21 @@ def cmd_campaign_config(args: argparse.Namespace) -> int:
     cfg = p2.campaign_config(df, load_adaptive_protocol(), load_devices())
     print(f"best_static: {len(cfg['best_static'])}, oracle schedules: {len(cfg['oracle'])}")
     _write_json(cfg, Path(args.out), *([Path(args.app_copy)] if args.app_copy else []))
+    return 0
+
+
+def cmd_phase1_macros(args: argparse.Namespace) -> int:
+    raw = load_raw(Path(args.root))
+    raw = p2.select_phase1(raw)
+    kept, _ = apply_exclusions(raw, load_exclusions(EXCLUSIONS_PATH))
+    sessions = int(kept.groupby("device_id")["session"].nunique().sum())
+    macros = phase1_macros(pd.read_csv(args.summary), pd.read_csv(args.comparisons), n_raw=len(raw),
+                           n_kept=len(kept), n_files=int(raw["source_file"].nunique()), n_sessions=sessions,
+                           n_devices=int(kept["device_id"].nunique()))
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(macros), encoding="utf-8", newline="\n")
+    print(f"Wrote {len(macros)} macros to {out}")
     return 0
 
 
@@ -276,6 +292,13 @@ def build_parser() -> argparse.ArgumentParser:
     cc.add_argument("--out", default=str(PHASE2_PROCESSED_DIR / "campaign.json"))
     cc.add_argument("--app-copy", default=str(APP_ASSETS_DIR / "adaptive" / "campaign.json"))
     cc.set_defaults(func=cmd_campaign_config)
+
+    pm = sub.add_parser("phase1-macros", help="Phase 2 paper: LaTeX macros with Phase 1 headline numbers")
+    pm.add_argument("root", nargs="?", default=str(RAW_DIR))
+    pm.add_argument("--summary", default=str(PROCESSED_DIR / "summary.csv"))
+    pm.add_argument("--comparisons", default=str(PROCESSED_DIR / "comparisons.csv"))
+    pm.add_argument("--out", default=str(PHASE2_TABLES_DIR / "phase1-macros.tex"))
+    pm.set_defaults(func=cmd_phase1_macros)
 
     pa = sub.add_parser("phase2-analyze", help="Phase 2: controller comparisons, drift and overhead metrics, figures")
     pa.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR))

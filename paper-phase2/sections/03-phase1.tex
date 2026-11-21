@@ -1,0 +1,29 @@
+\section{Phase 1: empirical study (condensed)}\label{sec:phase1}
+% Every number here is a macro generated from Phase 1 processed data (tables/phase1-macros.tex).
+
+% AI-draft
+\paragraph{Setup}
+Release Flutter and native Android (Kotlin) harness apps ran the same hash-pinned MobileNetV3-Large,
+EfficientDet-Lite0 and MobileBERT-QA models in FP32 and INT8 on CPU, GPU and NNAPI delegates, on
+\PoneDevices{} entry-tier phones over \PoneSessions{} alternating sessions (\PoneRawFiles{} raw files,
+\PoneRawRecords{} records, \PoneKeptRecords{} retained after documented exclusions). Tests used one
+median per session, Mann--Whitney $U$ with Holm correction, Cliff's $\delta$, bootstrap ratio CIs and TOST
+equivalence \todo{cite Phase 1 preprint}.
+
+\paragraph{Findings that motivate adaptation}
+\begin{itemize}
+  \item \emph{Kernel.} GPU kernel latency was TOST-equivalent in \PoneGpuEquivConfigs{} of \PoneGpuConfigs{}
+    GPU configurations (median ratios \PoneGpuEquivRatioMin--\PoneGpuEquivRatioMax); the largest other
+    ratio was \PoneGpuOtherRatioMax.
+  \item \emph{Pipeline.} Pure-Dart pre-processing was \PonePreprocRatioMin--\PonePreprocRatioMax$\times$ slower
+    than native decoding on vision models, and end-to-end GPU detection was
+    \PoneDetGpuEteRatioMin--\PoneDetGpuEteRatioMax$\times$ slower in Flutter. The largest median Flutter
+    boundary overhead (tensor copy and wrapper) was \PoneBoundaryFlutterMaxMs{}\,ms.
+  \item \emph{Memory.} Flutter used \PonePssRatioMin--\PonePssRatioMax$\times$ the native steady-state PSS.
+  \item \emph{Dependencies.} The Flutter plugin resolved a different LiteRT build and XNNPACK thread default
+    than declared; FP32 CPU kernel ratios ranged from \PoneCpuFpRatioMin{} to \PoneCpuFpRatioMax{} across
+    devices. On one device the records' declared runtime version did not match the linked library, which was
+    found only by a binary audit.
+\end{itemize}
+\todo{One sentence: why each finding calls for a runtime mechanism (device-dependent best choice; pipeline
+outside the kernel; drift invisible to the app).}

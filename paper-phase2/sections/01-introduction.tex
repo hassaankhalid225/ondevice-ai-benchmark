@@ -1,0 +1,54 @@
+\section{Introduction}\label{sec:intro}
+% Outline: context -> Phase 1 evidence -> why static guidance fails -> two angles -> RQs -> contributions -> outline.
+
+% AI-draft
+On-device inference lets mobile apps run neural networks without a network connection, but its
+performance depends on the device, the runtime build and how the app prepares inputs.
+Many apps are written once in a cross-platform framework such as Flutter and then run on very
+different hardware. \todo{Cite adoption evidence (stackoverflow2024survey is in the bib; check fit).}
+
+% AI-draft
+In our earlier benchmark of Flutter and native Android apps running the same LiteRT models on
+\PoneDevices{} entry-tier phones (\PoneKeptRecords{} retained records; Section~\ref{sec:phase1}),
+the inference kernel was rarely the problem. Pure-Dart image decoding was
+\PonePreprocRatioMin--\PonePreprocRatioMax$\times$ slower than the native codec, which made
+end-to-end GPU object detection \PoneDetGpuEteRatioMin--\PoneDetGpuEteRatioMax$\times$ slower.
+In addition, dependency resolution linked a different LiteRT build and thread default than the one
+the app declared, and FP32 CPU kernel ratios ranged from \PoneCpuFpRatioMin{} to \PoneCpuFpRatioMax{}
+depending on the device. That study ended with a static decision matrix. A static rule cannot react
+to the device it runs on, to thermal or background load, or to a runtime that differs from the
+declared one.
+
+% AI-draft
+This paper turns the benchmark into a self-adaptive approach~\cite{kephart2003vision,weyns2020introduction}.
+It makes two contributions to the self-adaptive systems view of mobile inference.
+First, \emph{whole-pipeline adaptation}: existing adaptive inference work selects models, processors or
+configurations~\cite{taylor2018adaptive} \todo{add Band / LiteReconfig / NestDNN after TODO-verify is cleared},
+whereas in cross-platform apps the decisive choice can lie outside the model, for example whether
+pre-processing runs in Dart or natively.
+Second, \emph{dependency drift as runtime uncertainty}: the runtime a user's device executes can differ
+from what developers declared, so the app should observe what it actually runs and detect performance
+change online. We frame these sources and their interactions with the uncertainty-interaction
+vocabulary of C\'amara et al.~\cite{camara2026uncertainty}. \todo{Refine after reading the full roadmap.}
+
+We answer three research questions:
+\begin{description}
+  \item[RQ-A1] How much does whole-pipeline adaptation improve latency, memory and energy compared with the
+    default and the best static configuration, across devices?
+  \item[RQ-A2] Can the app detect dependency-induced drift at runtime, and how quickly does it recover by re-adapting?
+  \item[RQ-A3] What overhead does the adaptation loop add on entry-tier devices?
+\end{description}
+
+Contributions: \todo{finalise after results}
+\begin{itemize}
+  \item a MAPE-K loop for cross-platform apps whose adaptation space includes pipeline-level choices;
+  \item a runtime fingerprint and per-stage online drift detection for dependency-induced uncertainty,
+    with a method to inject drift reproducibly;
+  \item an evaluation on \todo{N} devices across tiers with energy measurement, against default,
+    best-static and oracle controllers;
+  \item an open artifact extending the Phase 1 benchmark suite.
+\end{itemize}
+
+Section~\ref{sec:background} reviews related work, Section~\ref{sec:phase1} condenses the earlier
+study, Section~\ref{sec:approach} presents the approach, Section~\ref{sec:evaluation} the evaluation
+design, Section~\ref{sec:results} the results, followed by discussion, threats and conclusions.

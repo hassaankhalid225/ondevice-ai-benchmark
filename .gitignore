@@ -62,3 +62,15 @@ xcuserdata/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- paper-phase2 build artefacts ---
+paper-phase2/*.aux
+paper-phase2/*.bbl
+paper-phase2/*.blg
+paper-phase2/*.log
+paper-phase2/*.out
+paper-phase2/*.fls
+paper-phase2/*.fdb_latexmk
+paper-phase2/*.synctex.gz
+paper-phase2/*.spl
+paper-phase2/main.pdf

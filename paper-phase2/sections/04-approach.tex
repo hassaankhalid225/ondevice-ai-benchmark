@@ -1,0 +1,76 @@
+\section{Approach}\label{sec:approach}
+% Derived from ADR-0012 (architecture) and ADR-0013 (drift detection). Keep consistent with them.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=6mm and 10mm, box/.style={draw, rounded corners, minimum width=22mm, minimum height=8mm, align=center, font=\small}, >={Stealth}]
+  \node[box] (m) {Monitor\\\scriptsize stage times, PSS, thermal};
+  \node[box, right=of m] (a) {Analyze\\\scriptsize fingerprint, Page-Hinkley};
+  \node[box, right=of a] (p) {Plan\\\scriptsize prior-seeded selector};
+  \node[box, right=of p] (e) {Execute\\\scriptsize rebuild / switch path};
+  \node[box, below=10mm of a, minimum width=60mm] (k) {Knowledge: benchmark priors, switch costs, runtime state};
+  \node[box, below=10mm of k, minimum width=90mm] (s) {Managed pipeline: decode $\rightarrow$ pre-process (Dart | native) $\rightarrow$ FFI $\rightarrow$ kernel (CPU 1/2/4 | GPU; FP32 | INT8) $\rightarrow$ post-process};
+  \draw[->] (m) -- (a); \draw[->] (a) -- (p); \draw[->] (p) -- (e);
+  \draw[<->] (a) -- (k); \draw[<->] (p.south) |- (k.east);
+  \draw[->] (e.south) |- (s.east); \draw[->] (s.west) -| (m.south);
+\end{tikzpicture}
+\caption{MAPE-K loop inside the Flutter app. All steps run between inferences on the app's main isolate.}
+\label{fig:mapek}
+\end{figure}
+
+% AI-draft
+Figure~\ref{fig:mapek} shows the loop. It runs in Dart on the same isolate as inference, between
+inferences only, so it never enters the timed region of an inference.
+
+\subsection{Adaptation space}
+% AI-draft
+A configuration is a tuple of delegate (CPU via XNNPACK, GPU, NNAPI where the binding exposes it),
+CPU threads $\in\{1,2,4\}$, precision $\in\{\text{FP32},\text{INT8}\}$ and pre-processing path
+$\in\{\text{Dart},\text{native}\}$ (vision models). The native path calls the platform image decoder and
+bilinear scaling through a platform channel with the same algorithm as the native benchmark app.
+Changing only the pre-processing path swaps a function; any other change rebuilds the interpreter.
+INT8 is allowed only when its outputs agree with FP32 on the calibration inputs above a pre-registered
+threshold (accuracy guard). \todo{State the threshold from the frozen protocol.}
+
+\subsection{Monitor and Analyze}
+% AI-draft
+For every inference the app records pre-processing (with image decode separately), boundary overhead
+(wrapper call time minus the runtime's own invoke time), kernel, post-processing and end-to-end latency.
+Memory (PSS), thermal status and other-process CPU load are sampled every $n$ inferences.
+At start-up the app fingerprints the runtime it actually loaded: the version string returned by the
+runtime's C API, the SHA-256 of the loaded library, and the number of threads the interpreter created.
+A mismatch with the knowledge base is treated as drift at inference~0.
+
+During a run, one two-sided Page-Hinkley detector per stage monitors log latency. For an upward change
+it accumulates
+\begin{equation}
+  m_t = \sum_{i \le t} \left(x_i - \bar{x}_i - \delta\right), \qquad
+  \text{alarm if } m_t - \min_{i \le t} m_i > \lambda,
+\end{equation}
+where $x_i$ is log latency, $\bar{x}_i$ its running mean, $\delta$ the tolerated change and $\lambda$ the
+threshold; the downward test is symmetric. Per-stage detection localises the change (kernel versus
+pre-processing). Alarms are labelled with a likely cause from covariates (thermal status, background load)
+but never suppressed. \todo{$\delta$, $\lambda$ and the grace period from the frozen protocol and their calibration.}
+
+\subsection{Plan}
+% AI-draft
+The planner keeps a discounted estimate of log end-to-end latency per feasible configuration, seeded
+with the knowledge-base prior from the benchmark data. Exploration is limited by a budget that counts
+both inferences spent off the incumbent and switch cost converted to inference-equivalents, so an
+expensive GPU initialisation consumes budget. A switch is made only if the expected saving over a horizon
+$H$ exceeds the switch cost and the relative improvement exceeds $h$, and not within $D$ inferences of the
+previous switch (hysteresis). Configurations that exceed the memory cap become infeasible. After a drift
+alarm most of the accumulated evidence is discounted so that the planner re-explores.
+\todo{Final algorithm (discounted UCB or $\varepsilon$-greedy) and $H$, $D$, $h$, budget from the frozen protocol.}
+
+\subsection{Execute}
+% AI-draft
+A new interpreter is built before the old one is closed when memory allows, so inference never pauses
+longer than the build. The cost of every switch is measured and logged with its reason.
+
+\subsection{Knowledge}
+% AI-draft
+The knowledge base is generated from the Phase 1 data by the analysis pipeline. Each prior lists the raw
+files it came from. Where a configuration was not measured in Phase 1, the prior is composed from measured
+stages (for example, the Flutter kernel with the native pre-processing time) and flagged as approximate.
+Runtime versions are taken from binary audits, not from the version strings in the records.

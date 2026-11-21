@@ -1,0 +1,44 @@
+\section{Background and related work}\label{sec:background}
+% Each theme: what is known -> what is missing -> how we fill it. Cite only verified keys without TODO-verify.
+
+\subsection{Adaptive on-device inference}
+% AI-draft
+Taylor et al.\ select a deep learning model per input at runtime on embedded devices using a learned
+predictor~\cite{taylor2018adaptive}. \todo{Add NestDNN, Band, LiteReconfig (fang2018nestdnn, jeong2022band,
+xu2022litereconfig) after their TODO-verify fields are checked and the papers are read; summarise what each
+adapts (model capacity, processor, video detection configuration).}
+\todo{Gap sentence: these approaches adapt the model or processor in native/system settings; none adapts
+pipeline steps outside the model in a cross-platform app. Confirm after reading.}
+
+\subsection{Cross-platform mobile performance}
+% AI-draft
+Cross-platform frameworks have been compared with native apps for start-up, responsiveness, memory
+and energy~\cite{biornhansen2019survey,biornhansen2020empirical,willocx2016comparing,ciman2017empirical},
+and mobile deep learning benchmarks measure engines and delegates in native
+harnesses~\cite{ignatov2019ai,reddi2022mlperfmobile,zhang2022comprehensive}.
+Our earlier study connected the two for on-device inference \todo{cite Phase 1 preprint once on arXiv}.
+\todo{Gap: no work uses such measurements to drive runtime adaptation inside the cross-platform app.}
+
+\subsection{Uncertainty in self-adaptive systems}
+% AI-draft
+Self-adaptive systems are commonly built around a MAPE-K feedback loop~\cite{kephart2003vision,weyns2020introduction}.
+Uncertainty has been characterised by source~\todo{esfahani2013uncertainty, mahdavihezavehi2017classification
+after verification}, and recent work argues that sources interact, producing effects that no single source
+produces alone~\cite{camara2022addressing}. The community roadmap by C\'amara et al.\ proposes a vocabulary
+that distinguishes uncertainty sources, propagation, confluence, interaction and
+relevance~\cite{camara2026uncertainty}. Li et al.\ review generative AI for self-adaptive
+systems~\cite{li2024generative}. \todo{Position our uncertainty model against the roadmap after reading it.}
+
+\subsection{Software dependencies and drift}
+% AI-draft
+Package ecosystems follow semantic versioning only partly~\cite{decan2021what}, and library updates can
+introduce breaking changes \todo{raemaekers2017semantic after verification}. These studies address functional
+and API breakage. \todo{Search: performance regressions from dependency updates; none found yet
+(literature/reading-list.md, Gaps).} In Phase 1 the change was neither an API break nor a declared
+upgrade: the resolved runtime and its thread default differed from the declared ones.
+
+\subsection{Online change detection}
+% AI-draft
+CUSUM-type schemes detect shifts in a monitored statistic with constant memory~\cite{page1954continuous};
+the Page-Hinkley test applies the same idea against a running mean. \todo{Verify and cite the original
+Hinkley reference and a concept-drift reference before relying on them.}

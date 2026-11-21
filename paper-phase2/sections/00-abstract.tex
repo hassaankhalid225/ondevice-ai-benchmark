@@ -1,0 +1,14 @@
+% AI-draft: structure only. Rewrite after results exist. No result numbers until generated.
+\begin{abstract}
+\textit{Context:} Cross-platform frameworks such as Flutter increasingly ship on-device deep learning, but
+in our earlier benchmark the dominant costs sat outside the inference kernel, and dependency resolution
+silently changed the inference runtime.
+\textit{Objective:} We replace a static configuration guideline with a self-adaptive approach that selects
+the whole inference pipeline at runtime and treats dependency drift as a source of runtime uncertainty.
+\textit{Method:} A MAPE-K loop inside a Flutter app monitors per-stage latency, memory and thermal state,
+fingerprints the loaded runtime, detects drift with per-stage Page-Hinkley tests, and switches delegate,
+threads, precision and the pre-processing path (Dart or native). We evaluate it on
+\todo{N} Android devices across tiers against default, best-static and oracle controllers under four scenarios.
+\textit{Results:} \todo{RQ-A1, RQ-A2, RQ-A3 results from generated tables.}
+\textit{Conclusion:} \todo{Takeaway after results.}
+\end{abstract}

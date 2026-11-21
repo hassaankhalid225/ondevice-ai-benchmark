@@ -201,3 +201,16 @@ def test_knowledge_base_uses_audited_runtime_not_record_labels(synthetic_raw: Pa
     assert any(e["basis"] == "phase1_composed_native_kernel" for e in same["entries"])
     assert not any(e["basis"] == "phase1_composed_native_kernel" for e in diff["entries"])
     assert diff["fingerprints"][0]["litert_version"] == "a"
+
+
+def test_phase1_macros_render(synthetic_raw: Path):
+    from benchkit.compare import compare_all
+    from benchkit.paper_macros import phase1_macros, render
+    from benchkit.summarize import summarize
+
+    df = load_raw(synthetic_raw)
+    m = phase1_macros(summarize(df), compare_all(df, resamples=200), n_raw=len(df), n_kept=len(df),
+                      n_files=6, n_sessions=3, n_devices=1)
+    tex = render(m)
+    assert r"\newcommand{\PonePreprocRatioMax}" in tex and "GENERATED" in tex
+    assert float(m["PonePreprocRatioMax"]) == pytest.approx(2.0, rel=0.2)  # constructed 2x preprocessing
