@@ -2,6 +2,10 @@
 
 > Machine-readable version: `benchmark-spec/protocol.yaml` (**protocol v0.3.0**).
 > If this document and the YAML disagree, the YAML wins. Fix the doc and log an ADR.
+>
+> This document describes **Phase 1 (frozen, ADR-0011)**. Phase 2 (self-adaptive extension) follows
+> `benchmark-spec/protocol-adaptive.yaml` (v1.x), `harness-contract.md` §7 and ADR-0012..0014; its
+> metrics are in `docs/03-metrics.md` → "Phase 2 metrics". Data from the two protocols is never pooled.
 
 ## 1. Design
 Full-factorial controlled experiment.

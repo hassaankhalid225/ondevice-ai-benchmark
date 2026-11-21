@@ -3,63 +3,92 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-11-22 · **Current phase:** Phase 2 (self-adaptive extension), P2-M0 scope & docs · **Protocols:** v0.3.0 (Phase 1, frozen) · v1.0.0 (Phase 2, `protocol-adaptive.yaml`, draft) · **Branch:** `phase2-adaptive`
+**Last updated:** 2026-11-22 · **Current phase:** Phase 2 (self-adaptive extension). Set-up is complete (P2-M0, plus drafts for P2-M1–M3); next is the author's review and the plan to the co-author · **Protocols:** v0.3.0 (Phase 1, frozen) · v1.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 17 TBDs) · **Branch:** `phase2-adaptive` (not pushed)
 
 ## Current focus
-Phase 1 is frozen at tag `phase1-final` (= `v0.3.0-multidevice`, `afaa30a`; checksums in
-`docs/phase2/phase1-freeze.sha256`). Phase 2 turns the static decision matrix into a self-adaptive
-MAPE-K loop in the Flutter app (whole-pipeline adaptation + dependency drift as runtime uncertainty),
-evaluated on 4–6 devices with energy, for a journal paper (JSS / IST; TAAS if strong).
+Phase 1 is frozen at tag `phase1-final` (= `v0.3.0-multidevice`, `afaa30a`). The checksums of 604 frozen files are in
+`docs/phase2/phase1-freeze.sha256`; verify with `sha256sum -c docs/phase2/phase1-freeze.sha256`.
+
+Phase 2 turns the static decision matrix into a self-adaptive MAPE-K loop in the Flutter app (whole-pipeline
+adaptation plus dependency drift as runtime uncertainty). It will be evaluated on 4–6 devices with energy, for a
+journal paper (JSS / IST; TAAS if strong). The spec, app code, analysis pipeline, scripts and paper skeleton
+exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
-1. [x] Freeze Phase 1 (tag, branch, checksum manifest); Phase 2 docs + ADR-0011..0014 (P2-M0).
-2. [ ] Refined one-page plan for the co-author: `docs/phase2/refined-plan.md` + email text (P2-M1, due ~2026-12-05).
-3. [ ] Phase 2 spec: `benchmark-spec/protocol-adaptive.yaml`, schema 1.2, harness contract §7 (P2-M2).
-4. [ ] Flutter adaptive mode: native pre-processing channel, MAPE-K loop, drift injection (P2-M3; skill `benchmark-app-dev`).
-5. [ ] `benchkit knowledge-base`, controller comparison, drift/overhead metrics (skill `analyze-results`).
-6. [ ] Device/energy setup scripts, `EXP-003-adaptive.md`, `paper-phase2/` skeleton.
+1. [ ] **Author:** read Cámara et al. (TAAS 2026). Ask the co-author for the accepted manuscript; he is one of its authors. Then fill the `[TO FILL AFTER READING]` slots in `docs/phase2/refined-plan.md` and `refined-plan-email.txt`, and in `literature/notes/camara2026uncertainty.md`.
+2. [ ] **Author:** send the refined plan to the co-author by **~2026-12-05** (P2-M1).
+3. [ ] **Device check (needs a phone):**
+   - install `app-release-adaptive.apk` (`apps/flutter_bench/README.md` → Adaptive mode);
+   - run a `dev=true` calibration run of `cpu1`, `cpu2` and `cpu4`, and check `runtime_fingerprint.threads_observed`;
+   - run `flutter test integration_test/native_preprocess_parity_test.dart`;
+   - build with `LITERT_OVERRIDE` and check that it loads.
+
+   These decide the ADR-0012 and ADR-0013 preconditions.
+4. [ ] Fix all TBDs (`docs/01-research-questions.md`, `protocol-adaptive.yaml`) in a dated pre-registration ADR, set `status: frozen`, then run `make phase2-assets` and rebuild the APK (P2-M2).
+5. [ ] Extend `benchkit run` with Phase 2 orchestration (install, launch extras, pull `results_phase2/`, validate) and add an idle-baseline mode for energy runs (`experiments/EXP-003-adaptive.md` TODOs).
+6. [ ] Register mid and high tier devices (`scripts/adb/register_device.py`, `scripts/adb/energy.py probe`) (P2-M4).
 
 ## Collaboration log
-- **2026-11-20 · Co-author comments (TBD, Prof. Jialong Li, pending confirmation).** Replace the
-  static decision matrix with a runtime configuration-selection mechanism (self-adaptive approach).
-  Angle 1: whole-pipeline adaptation (decode, pre-processing, FFI, native vs Dart), not only model
-  knobs. Angle 2: dependency drift (runtime version / thread defaults) as a runtime uncertainty source
-  to detect and re-adapt to. Read Cámara et al., "Uncertainty Interaction in Software-Intensive
-  Systems: A Community Roadmap" (ACM TAAS, 2026) to frame uncertainty sources and interactions.
-  Venues: JSS or IST; TAAS if the self-adaptive part is strong; IEEE IoT Journal would need many
-  devices plus energy. Working mode: no frequent meetings; direction comments, Overleaf notes,
-  proofreading; may support the APC.
-- **2026-11-21 · Commitments made by Hassaan.** Refined one-page plan built on the TAAS roadmap by
-  ~2026-12-05. Evaluation on 4–6 Android devices (entry/mid/high) with energy measurements.
-  Timeline: Dec 2026 adaptation loop + drift detection; Jan 2027 devices + experiments; Feb 2027
-  analysis + writing; Mar 2027 full draft. Plan sent: working title "Self-Adaptive On-Device
-  Inference for Cross-Platform Mobile Apps: Adapting the Whole Pipeline under Dependency-Induced
-  Uncertainty", RQ-A1..A3, MAPE-K approach, baselines default / best-static / oracle, scenarios
-  steady / drift / background load / thermal.
-- Author order: **not yet confirmed**. Confirm when the Overleaf project is created.
+- **2026-11-20 · Co-author comments (TBD, Prof. Jialong Li, pending confirmation).**
+  - Replace the static decision matrix with a runtime configuration-selection mechanism (a self-adaptive approach).
+  - Angle 1: whole-pipeline adaptation (decode, pre-processing, FFI, native vs Dart), not only model knobs.
+  - Angle 2: dependency drift (runtime version, thread defaults) as a runtime uncertainty source to detect and re-adapt to.
+  - Read Cámara et al., "Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap" (ACM TAAS, 2026) to frame the uncertainty sources and their interactions.
+  - Venues: JSS or IST; TAAS if the self-adaptive part is strong. IEEE IoT Journal would need many devices plus energy.
+  - Working mode: no frequent meetings; direction comments, Overleaf notes and proofreading; may support the APC.
+- **2026-11-21 · Commitments made by Hassaan.**
+  - A refined one-page plan built on the TAAS roadmap by ~2026-12-05.
+  - Evaluation on 4–6 Android devices (entry/mid/high) with energy measurements.
+  - Timeline: Dec 2026 adaptation loop and drift detection; Jan 2027 devices and experiments; Feb 2027 analysis and writing; Mar 2027 full draft.
+  - Plan sent: working title "Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps: Adapting the Whole Pipeline under Dependency-Induced Uncertainty"; RQ-A1..A3; MAPE-K approach; baselines default / best-static / oracle; scenarios steady / drift / background load / thermal.
+- **2026-11-22 · Note.** Verification showed that the co-author (and Kenji Tei) are among the 25 authors of the Cámara et al. roadmap (DOI 10.1145/3846384).
+- Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist
 - [x] P2-M0 · Scope & freeze (2026-11-22)
-- [ ] P2-M1 · Refined plan to co-author (~2026-12-05)
-- [ ] P2-M2 · Spec (protocol-adaptive v1.0.0, schema 1.2)
-- [ ] P2-M3 · Adaptive loop, native pre-processing, drift detection/injection (Dec 2026)
-- [ ] P2-M4 · Devices registered + energy probe (4–6 devices)
-- [ ] P2-M5 · Campaign `EXP-003` (Jan 2027)
-- [ ] P2-M6 · Analysis
-- [ ] P2-M7 · Writing (`paper-phase2/`)
-- [ ] P2-M8 · Full draft to co-author (Mar 2027)
+- [ ] P2-M1 · Refined plan to the co-author (~2026-12-05). Draft is done; slots need reading of the TAAS paper.
+- [ ] P2-M2 · Spec. Draft is done (protocol-adaptive v1.0.0, schema 1.2); TBDs must be fixed and the protocol frozen.
+- [ ] P2-M3 · Adaptive loop, native pre-processing, drift detection/injection. Code and unit tests are done; **device verification is pending**.
+- [ ] P2-M4 · Devices registered + energy probe (4–6 devices). Scripts are ready.
+- [ ] P2-M5 · Campaign `EXP-003` (Jan 2027). Runbook is drafted.
+- [ ] P2-M6 · Analysis. Pipeline is ready (`make phase2-analyze`).
+- [ ] P2-M7 · Writing (`paper-phase2/`). Skeleton exists with 35 `\todo`s.
+- [ ] P2-M8 · Full draft to the co-author (Mar 2027)
+
+## Paper section status (Phase 2, `paper-phase2/sections/`)
+| Section | Status |
+|---|---|
+| 00-abstract | structure only (AI-draft) |
+| 01-introduction | AI-draft from Phase 1 macros and the design; author rewrite needed |
+| 02-background | AI-draft; NestDNN, Band, LiteReconfig, Esfahani and Mahdavi-Hezavehi wait for TODO-verify |
+| 03-phase1 | AI-draft; numbers via generated macros only |
+| 04-approach | AI-draft from ADR-0012/0013; parameters `\todo` |
+| 05-evaluation | AI-draft from the protocol; TBDs `\todo` |
+| 06-results / 09-conclusion | `\todo` only (no data) |
+| 07-discussion / 08-threats | framing plus known threats |
 
 ## Open questions / blockers (Phase 2)
-- Thresholds N, M, K, X and the other TBDs in `docs/01-research-questions.md`: **author to fix before the campaign**.
-- Explicit XNNPACK thread options crash in `tflite_flutter` 0.12.1 (2026-11-21): must be solved for `threads` ∈ {1,2,4} on Flutter CPU (ADR-0012).
-- Whether older LiteRT builds load with the plugin's FFI bindings (needed for version-drift injection).
-- Which mid/high-tier devices are available; whether their fuel gauges pass the energy probe (ADR-0014).
+- Thresholds N, M, K, X and the other TBDs in `docs/01-research-questions.md` and `protocol-adaptive.yaml`: **author to fix before the campaign**.
+- Can Flutter CPU threads be set through `InterpreterOptions.threads` alone? Explicit `XNNPackDelegateOptions` crashed on 2026-11-21. Not yet verified on a device (ADR-0012 precondition).
+- Do other LiteRT releases load with `tflite_flutter` 0.12.1's FFI bindings? This is needed for runtime-version drift injection.
+- Which mid and high tier devices are available, and do their fuel gauges pass the energy probe (ADR-0014)? Smart 7 smoke test: sysfs current and voltage update about every 0.21 s; `charge_counter` was static over 30 s.
+- The `paper-phase2` skeleton has not been compiled (no TeX engine here); the first Overleaf compile must be checked.
+- **Phase 1 paper vs data (author decision; Phase 1 is frozen):**
+  - GPU kernel equivalence holds in 5 of 8 GPU configs, not "across shared configurations"; Smart 7 EfficientDet GPU ratios are 1.15–1.19.
+  - The maximum Dart decode slowdown is 11.5× (Smart 7), not 10.5×.
+  - The largest Flutter boundary-overhead median is 5.6 ms, not "< 5 ms".
+  - `ro.config.low_ram` = false on the Smart 7, although the paper says "Android 12 Go".
+
+  Consider an erratum or a v2 before the arXiv release.
 
 ## Phase 1 release items (manual, still open)
-- [x] Tag `v0.3.0-multidevice` (exists and is pushed, `afaa30a`).
+- [x] Tag `v0.3.0-multidevice` (exists and is pushed, `afaa30a`); `phase1-final` added locally on 2026-11-22 (not pushed).
 - [ ] Create GitHub release for `v0.3.0-multidevice`.
 - [ ] arXiv `cs.SE` endorsement.
 - [ ] Upload Version 2 to Zenodo under concept DOI `10.5281/zenodo.24128933`.
+
+## Data collected (Phase 2)
+- None. Phase 1 data: see the archive below.
 
 ---
 

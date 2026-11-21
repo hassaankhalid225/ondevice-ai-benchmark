@@ -3,6 +3,42 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-11-22: Phase 2 set-up (self-adaptive extension), Phase 1 frozen
+
+### Decisions
+- ADR-0011 (accepted): Phase 1 frozen at tag `phase1-final` (`afaa30a`). Phase 2 gets a separate protocol (`protocol-adaptive.yaml` v1.0.0), result schema 1.2 (adds optional fields only), its own raw and processed folders, and `paper-phase2/`. The two protocols are never pooled.
+- ADR-0012 (proposed): MAPE-K loop inside the Flutter app; configuration space = delegate × threads × precision × pre-processing path; knowledge base from Phase 1 used as a prior only; best-static and oracle come from a Phase 2 calibration sweep.
+- ADR-0013 (proposed): drift detection = runtime fingerprint at start-up plus per-stage two-sided Page-Hinkley on log latency.
+- ADR-0014 (proposed): energy measured with the battery fuel gauge (current × voltage, charge counter as cross-check), with a probe per device; limitations stated.
+
+### Added
+- Phase 2 docs: overview, RQ-A1..A3 with hypotheses (thresholds TBD), P2-M* roadmap, collaboration log, a refined one-page plan, and a plain-text email version for the prospective co-author.
+- Literature: 15 Crossref-verified entries for Phase 2 (fields not yet confirmed on the publisher page are marked `TODO-verify`), reading list, and notes on the uncertainty-interaction papers. The full text of Cámara et al. 2026 was not accessible.
+- Spec: `protocol-adaptive.yaml` (draft, 17 TBD parameters), schema 1.2, harness contract §7, `devices.yaml` (record device_id → tier and audited linked runtime).
+- Flutter adaptive mode (`lib/main_adaptive.dart`):
+  - Page-Hinkley detector, a prior-seeded selector (budget, switch cost, hysteresis, memory cap), runtime fingerprint, native pre-processing channel;
+  - drift injection, a background stressor, an energy sampler and schema 1.2 records;
+  - 23 unit tests (synthetic) and an on-device parity test. Release build verified.
+- `benchkit` commands:
+  - `export-protocol` and `knowledge-base` (priors with source files);
+  - `campaign-config`, `phase2-analyze` (controller comparisons with Phase 1 statistics, drift and overhead metrics, figures and tables);
+  - `phase1-macros`.
+  - 64 pytest pass.
+- `scripts/adb/register_device.py` and `scripts/adb/energy.py` (both smoke-tested on the Smart 7), `experiments/EXP-003-adaptive.md` (planned), and Phase 2 device-matrix rows (TODO).
+- `paper-phase2/` elsarticle skeleton. Phase 1 numbers enter it only through generated macros; everything not yet measured is a `\todo`.
+
+### Changed
+- Phase 1 analysis commands skip Phase 2 records. Phase 1 `summary.csv` (436 rows) and `comparisons.csv` (182 rows) regenerate identically.
+- Corrected the harness-contract note on asset I/O: both apps read the JPEG asset inside the timed pre-processing region in Phase 1.
+
+### Found (not changed: Phase 1 is frozen)
+Three claims in the Phase 1 paper are broader than the processed data:
+- GPU kernel equivalence holds in 5 of 8 GPU configurations; Smart 7 EfficientDet GPU ratios are 1.15–1.19.
+- The maximum decode slowdown is 11.5×, not 10.5×.
+- The largest Flutter boundary-overhead median is 5.6 ms, not under 5 ms.
+
+These were recorded for the author's decision.
+
 ## 2026-11-21: Multi-Device Joint Analysis & Paper Revision (Hot 8 + Smart 7, 46,316 Records)
 
 ### Paper & Analysis
