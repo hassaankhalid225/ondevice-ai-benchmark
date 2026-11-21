@@ -70,10 +70,12 @@ extension (ADR required).
 ## Known unavoidable differences (document here as they're found)
 - `inference_native_ms` clock: `tflite_flutter` uses `DateTime.now()` (wall clock, µs); LiteRT Java
   uses `System.nanoTime()` (monotonic, ns). Both wrap the invoke call only (ADR-0006).
-- Asset I/O position (found 2026-11-22, Phase 1, documented only): the native app opens and decodes the JPEG
-  from the asset stream *inside* `preprocess` (t0..t1), while the Flutter app starts t0 with the encoded
-  bytes already in memory. Native `preprocess_ms` therefore includes asset read time. Phase 1 data is
-  frozen; the Phase 2 native path (§7) receives bytes from Dart and does not repeat this difference.
+- Asset I/O position (found 2026-11-22, Phase 1, documented only): BOTH apps read the encoded JPEG from the
+  APK asset *inside* `preprocess` (t0..t1): native `assets.open` + `decodeStream`, Flutter `rootBundle.load` +
+  `decodeImage`. So Phase 1 `preprocess_ms` includes asset I/O on both platforms (not "raw input in memory" as in
+  `docs/03-metrics.md`). Phase 1 data is
+  frozen. In Phase 2 (§7) encoded bytes are preloaded before the loop on both paths, so t0 = bytes in memory;
+  Phase 2 `preprocess_ms` is therefore not comparable with Phase 1 (never pooled anyway, ADR-0011).
 
 ---
 

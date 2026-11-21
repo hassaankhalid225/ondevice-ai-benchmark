@@ -56,3 +56,21 @@ flutter {
     source '../..'
 }
 
+// Phase 2 drift injection (ADR-0013, runtime_version): only when the environment variable
+// LITERT_OVERRIDE is set (e.g. LITERT_OVERRIDE=1.x.y) is the LiteRT version that tflite_flutter
+// resolves (1.4.0) forced to another release. Unset = normal build, identical dependency graph.
+// The start-up fingerprint (TfLiteVersion) must confirm the override; FFI compatibility of other
+// LiteRT versions with tflite_flutter 0.12.1 is NOT guaranteed and must be checked on a device.
+def litertOverride = System.getenv("LITERT_OVERRIDE")
+if (litertOverride) {
+    println("[drift] Forcing com.google.ai.edge.litert:* to ${litertOverride}")
+    configurations.all {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'com.google.ai.edge.litert') {
+                details.useVersion(litertOverride)
+                details.because('Phase 2 runtime_version drift injection')
+            }
+        }
+    }
+}
+

@@ -1,0 +1,538 @@
+/// Adaptive-mode harness (harness-contract §7): probe → run loop with MAPE-K, injections,
+/// optional energy sampling. Owns the interpreter (Execute step of MAPE-K).
+library;
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:tflite_flutter/tflite_flutter.dart';
+
+import '../config/benchmark_config.dart';
+import '../metrics/system_metrics.dart';
+import '../tasks/benchmark_task.dart';
+import '../tasks/classification_task.dart';
+import '../tasks/detection_task.dart';
+import '../tasks/qa_task.dart';
+import 'adaptive_params.dart';
+import 'config_space.dart';
+import 'fingerprint.dart';
+import 'knowledge_base.dart';
+import 'mape_k.dart';
+import 'platform_bridge.dart';
+import 'record_writer.dart';
+import 'selector.dart';
+import 'vision_preprocess.dart';
+
+/// One app launch = one run.
+class RunSpec {
+  /// `run` (controller × scenario) or `calibration` (one fixed config, warm-up + measure).
+  final String mode;
+  final String modelId;
+
+  /// default | best_static | adaptive | oracle | fixed
+  final String controller;
+
+  /// steady | drift_injected | background_load | thermal | calibration
+  final String scenario;
+  final String? configId; // calibration only
+  final int session;
+  final bool energy;
+
+  const RunSpec({
+    required this.mode,
+    required this.modelId,
+    required this.controller,
+    required this.scenario,
+    required this.session,
+    this.configId,
+    this.energy = false,
+  });
+}
+
+class _Built {
+  final Interpreter interpreter;
+  final AdaptiveConfig config;
+  final int? effectiveThreads;
+  final double loadMs;
+  final RuntimeFingerprint fingerprint;
+  const _Built(this.interpreter, this.config, this.effectiveThreads, this.loadMs, this.fingerprint);
+}
+
+class AdaptiveRunner {
+  final AdaptiveParams params;
+  final KnowledgeBase kb;
+  final void Function(String)? onLog;
+
+  AdaptiveRunner({required this.params, required this.kb, this.onLog});
+
+  static const _modelInputSize = {'mobilenetv3_large': 224, 'efficientdet_lite0': 320};
+
+  Future<File> run(RunSpec spec) async {
+    if (!kReleaseMode && !params.dev) {
+      throw StateError('Release build required for measurements (CLAUDE.md rule 5).');
+    }
+    final modelSpec = BenchmarkRegistry.getModelSpec(spec.modelId);
+    final vision = modelSpec.task != 'qa';
+    for (final (file, sha) in [(modelSpec.fp32File, modelSpec.fp32Sha256), (modelSpec.int8File, modelSpec.int8Sha256)]) {
+      if (!await BenchmarkRegistry.verifyAssetSha256(file, sha)) {
+        throw StateError('Model SHA-256 mismatch for $file (contract §1)');
+      }
+    }
+
+    final deviceId = await SystemMetrics.getDeviceId();
+    final deviceClass = (params.campaign['device_class'] as Map?)?[deviceId] as String?;
+    final libFp = await RuntimeFingerprint.captureLibrary();
+    final runId = '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-${math.Random().nextInt(1 << 32).toRadixString(16)}';
+
+    final writer = RecordWriter(
+      header: {
+        'schema_version': '1.2',
+        'protocol_version': params.protocolVersion,
+        'synthetic': false,
+        'run_id': runId,
+        'device_id': deviceId,
+        'os': 'android',
+        'os_version': await SystemMetrics.getOsVersion(),
+        'api_level': await SystemMetrics.getApiLevel(),
+        'platform': 'flutter',
+        'app_version': '2.0.0-adaptive',
+        'build_mode': kReleaseMode ? 'release' : (kProfileMode ? 'profile' : 'debug'),
+        'plugin_version': libFp.pluginVersion,
+        'runtime': 'litert',
+        'runtime_version': libFp.litertVersion ?? 'unknown',
+        'model_id': spec.modelId,
+        'session': spec.session,
+        'controller': spec.controller,
+        'scenario': spec.scenario,
+      },
+      fileName: RecordWriter.fileNameFor(
+        modelId: spec.modelId,
+        middle: spec.mode == 'calibration' ? '${spec.configId}_${spec.scenario == 'calibration' ? 'calibration' : 'calibration-${spec.scenario}'}' : '${spec.controller}_${spec.scenario}',
+        session: spec.session,
+      ),
+    );
+
+    // Inputs preloaded: t0 = encoded bytes in memory (contract §7.2).
+    final jpegs = <Uint8List>[];
+    if (vision) {
+      for (var i = 0; i < 50; i++) {
+        final bd = await rootBundle.load('assets/inputs/vision/input_${i.toString().padLeft(2, '0')}.jpg');
+        jpegs.add(bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes));
+      }
+    }
+    final tasks = <String, BenchmarkTask>{};
+    Future<BenchmarkTask> taskFor(String precision) async {
+      final existing = tasks[precision];
+      if (existing != null) return existing;
+      final int8 = precision == 'int8';
+      final BenchmarkTask t = switch (modelSpec.task) {
+        'classification' => ClassificationTask(isInt8: int8),
+        'detection' => DetectionTask(isInt8: int8),
+        _ => QATask(isInt8: int8),
+      };
+      await t.init();
+      return tasks[precision] = t;
+    }
+
+    final preprocessors = <String, VisionPreprocessor>{};
+    VisionPreprocessor prepFor(String precision) => preprocessors.putIfAbsent(
+          precision,
+          () => VisionPreprocessor(
+            size: _modelInputSize[spec.modelId]!,
+            int8Input: spec.modelId == 'mobilenetv3_large' && precision == 'int8',
+          ),
+        );
+
+    // ---------------------------------------------------------------- configuration space & selector
+    final arms = enumerateConfigSpace(vision: vision, delegates: const ['cpu', 'gpu', 'nnapi']);
+    final priors = kb.priorsFor(deviceId: deviceId, deviceClass: deviceClass, modelId: spec.modelId);
+    final initial = _initialConfig(spec, deviceId, priors, arms);
+    final selector = Selector(
+      arms: arms,
+      initial: initial,
+      params: params.selector,
+      priorMs: priors,
+      switchCostPriorMs: kb.switchCostsFor(deviceId: deviceId, modelId: spec.modelId),
+      memoryCapMib: params.memoryCapMib,
+    );
+    for (final c in arms) {
+      if (c.delegate == 'nnapi') selector.markInfeasible(c, 'nnapi_not_exposed_by_tflite_flutter_0.12.1');
+      if (c.precision == 'int8') {
+        final agree = ((params.campaign['int8_agreement_pct'] as Map?)?['$deviceId|${spec.modelId}'] as num?)?.toDouble();
+        if (agree == null ? !params.dev : agree < params.accuracyGuardPct) {
+          selector.markInfeasible(c, 'accuracy_guard');
+        }
+      }
+    }
+    final loop = MapeKLoop(
+      selector: selector,
+      detectorParams: params.detector,
+      planning: spec.controller == 'adaptive',
+    );
+
+    // ---------------------------------------------------------------- scenario setup
+    if (spec.scenario == 'thermal') {
+      await _preheat();
+    } else {
+      await _waitCool();
+    }
+    final oracle = spec.controller == 'oracle' ? params.oracleSchedule(deviceId, spec.modelId, spec.scenario) : const <(int, String)>[];
+
+    int? threadOverride; // drift injection: effective threads differ from configured, unknown to the loop
+    Map<String, dynamic>? injection;
+    if (spec.scenario == 'drift_injected') {
+      injection = {'type': 'thread_default', 'active': false, 'at_iteration': params.threadDriftAt, 'detail': null};
+    } else if (spec.scenario == 'background_load') {
+      injection = {'type': 'background_load', 'active': false, 'at_iteration': params.bgWindowStart, 'detail': '${params.stressThreads} threads'};
+    } else if (spec.scenario == 'thermal') {
+      injection = {'type': 'thermal', 'active': true, 'at_iteration': 0, 'detail': 'preheated'};
+    }
+
+    // ---------------------------------------------------------------- build initial interpreter
+    _Built built = await _build(modelSpec, initial, libFp, threadOverride);
+    Map<String, dynamic>? pendingEvent = {
+      'from_config': null,
+      'to_config': initial.id,
+      'reason': 'initial',
+      'switch_cost_ms': built.loadMs,
+    };
+    Map<String, dynamic>? pendingDrift;
+    final expectedVersion = kb.expectedLitertVersion(deviceId);
+    if (MapeKLoop.fingerprintMismatch(expectedLitertVersion: expectedVersion, observedLitertVersion: libFp.litertVersion)) {
+      pendingDrift = {'iteration': 0, 'stage': 'fingerprint', 'statistic': null, 'threshold': null, 'attribution': 'unknown'};
+      if (loop.planning) selector.onDrift();
+      onLog?.call('[DRIFT] fingerprint: expected LiteRT $expectedVersion, loaded ${libFp.litertVersion}');
+    }
+
+    final energy = spec.energy
+        ? _EnergySampler(params.energySampleMs, writer, () {
+            final c = built.config;
+            return {
+              'model_sha256': c.precision == 'int8' ? modelSpec.int8Sha256 : modelSpec.fp32Sha256,
+              'precision': c.precision,
+              'delegate': c.delegate,
+              'threads': c.delegate == 'cpu' ? c.threads : -1,
+              'config_id': c.id,
+              'preprocess_path': c.preprocessPath.name,
+            };
+          })
+        : null;
+    energy?.start();
+
+    final calibration = spec.mode == 'calibration';
+    final total = calibration ? 120 : params.iterationsPerRun; // calibration: 20 warm-up + 100 measure
+    final sw = Stopwatch();
+    final lo = Stopwatch();
+    double? pss, bgCpu;
+    String thermal = await SystemMetrics.getThermalStatus();
+    var cpuMark = ProcProbe.cpuTimeMs();
+    final wallMark = Stopwatch()..start();
+
+    try {
+      for (var i = 0; i < total; i++) {
+        // -------- injections (outside the loop's knowledge, outside timed region)
+        if (spec.scenario == 'drift_injected' && i == params.threadDriftAt && built.config.delegate == 'cpu') {
+          final configured = built.config.threads == -1 ? 1 : built.config.threads;
+          threadOverride = configured == 1 ? 4 : 1;
+          injection!['active'] = true;
+          injection['detail'] = 'threads $configured -> $threadOverride (all later CPU builds)';
+          final old = built;
+          built = await _build(modelSpec, old.config, libFp, threadOverride);
+          old.interpreter.close();
+        }
+        if (spec.scenario == 'background_load') {
+          if (i == params.bgWindowStart) {
+            await PlatformBridge.startStress(params.stressThreads);
+            injection!['active'] = true;
+          } else if (i == params.bgWindowEnd) {
+            await PlatformBridge.stopStress();
+            injection!['active'] = false;
+          }
+        }
+
+        // -------- timed region t0..t3 (contract §2/§7.3)
+        final cfg = built.config;
+        final task = await taskFor(cfg.precision);
+        final idx = i % 50;
+        double decodeMs = 0;
+        sw
+          ..reset()
+          ..start();
+        final dynamic pre;
+        if (vision) {
+          final out = await prepFor(cfg.precision).run(jpegs[idx], cfg.preprocessPath);
+          pre = out.input;
+          decodeMs = out.decodeMs;
+        } else {
+          pre = await task.preprocess(idx);
+        }
+        final t1 = sw.elapsedMicroseconds;
+        final out = task.runInference(built.interpreter, pre);
+        final t2 = sw.elapsedMicroseconds;
+        final digest = task.postprocess(out);
+        final t3 = sw.elapsedMicroseconds;
+        sw.stop();
+        final nativeUs = built.interpreter.lastNativeInferenceDurationMicroSeconds;
+
+        // -------- MAPE-K (outside t0..t3), timed as loop overhead
+        lo
+          ..reset()
+          ..start();
+        if (i % params.pssEveryN == 0) pss = await SystemMetrics.getPssMb();
+        if (i % params.thermalEveryN == 0) thermal = await SystemMetrics.getThermalStatus();
+        if (i % params.bgCpuEveryN == 0) bgCpu = await PlatformBridge.otherProcessCpuPct();
+        final sample = StageSample(
+          preprocessMs: t1 / 1000.0,
+          inferenceMs: (t2 - t1) / 1000.0,
+          inferenceNativeMs: nativeUs > 0 ? nativeUs / 1000.0 : (t2 - t1) / 1000.0,
+          postprocessMs: (t3 - t2) / 1000.0,
+          endToEndMs: t3 / 1000.0,
+        );
+        final outcome = calibration
+            ? const StepOutcome()
+            : loop.step(i, sample, pssMb: pss, thermalStatus: thermal, bgCpuPct: bgCpu);
+        Decision? decision = outcome.decision;
+        if (decision == null && oracle.isNotEmpty) {
+          for (final (from, id) in oracle) {
+            if (from == i + 1 && id != selector.current.id) {
+              decision = selector.force(AdaptiveConfig.parse(id), SwitchReason.oracleSchedule);
+            }
+          }
+        }
+        lo.stop();
+
+        // cpu/wall ratio over the first 20 inferences of each build (passive, no extra invokes)
+        RuntimeFingerprint fp = built.fingerprint;
+        if (i % 20 == 19 && cpuMark >= 0) {
+          final cpuNow = ProcProbe.cpuTimeMs();
+          final ratio = (cpuNow - cpuMark) / math.max(wallMark.elapsedMilliseconds, 1);
+          fp = fp.withThreads(configured: fp.threadsConfigured, observed: fp.threadsObserved, cpuWall: ratio);
+          cpuMark = cpuNow;
+          wallMark.reset();
+        }
+
+        final drift = outcome.drift;
+        if (drift != null) {
+          pendingDrift = {
+            'iteration': drift.iteration,
+            'stage': drift.stage,
+            'statistic': drift.statistic,
+            'threshold': drift.threshold,
+            'attribution': drift.attribution,
+          };
+          onLog?.call('[DRIFT] ${drift.stage} at $i (${drift.attribution})');
+        }
+
+        writer.add({
+          'phase': calibration && i < 20 ? 'warmup' : 'measure',
+          'iteration': i,
+          'input_index': idx,
+          'status': 'ok',
+          'model_sha256': cfg.precision == 'int8' ? modelSpec.int8Sha256 : modelSpec.fp32Sha256,
+          'precision': cfg.precision,
+          'delegate': cfg.delegate,
+          'threads': cfg.delegate == 'cpu' ? cfg.threads : -1,
+          'config_id': cfg.id,
+          'preprocess_path': cfg.preprocessPath.name,
+          'preprocess_ms': sample.preprocessMs,
+          'decode_ms': vision ? decodeMs : null,
+          'inference_ms': sample.inferenceMs,
+          'inference_native_ms': sample.inferenceNativeMs,
+          'postprocess_ms': sample.postprocessMs,
+          'end_to_end_ms': sample.endToEndMs,
+          'model_load_ms': pendingEvent != null ? built.loadMs : null,
+          'loop_overhead_ms': lo.elapsedMicroseconds / 1000.0,
+          'kb_expected_ms': priors[cfg.id],
+          'pss_mb': pss,
+          'thermal_status': thermal,
+          'bg_cpu_pct': bgCpu,
+          'output_digest': digest,
+          'adaptation_event': pendingEvent,
+          'drift_detected_at': pendingDrift,
+          'injection': injection == null ? null : Map<String, dynamic>.from(injection),
+          'runtime_fingerprint': fp.toJson(),
+        });
+        pendingEvent = null;
+        pendingDrift = null;
+
+        // -------- Execute (between iterations; cost reported on the next record)
+        if (decision != null) {
+          final from = built;
+          if (decision.to.needsRebuildFrom(from.config)) {
+            try {
+              built = await _build(modelSpec, decision.to, libFp, threadOverride);
+              from.interpreter.close();
+              selector.recordSwitchCost(decision.to, built.loadMs);
+              pendingEvent = _event(decision, built.loadMs);
+            } catch (e) {
+              onLog?.call('[EXECUTE] ${decision.to} failed: $e');
+              selector.markInfeasible(decision.to, 'build_failed');
+              selector.force(from.config, decision.reason);
+              pendingEvent = _event(Decision(decision.to, from.config, decision.reason, 0), 0);
+            }
+          } else {
+            built = _Built(from.interpreter, decision.to, from.effectiveThreads, 0, from.fingerprint);
+            pendingEvent = _event(decision, 0);
+          }
+          loop.onSwitchExecuted();
+          cpuMark = ProcProbe.cpuTimeMs();
+          wallMark.reset();
+        }
+        await Future<void>.delayed(Duration.zero);
+      }
+    } finally {
+      energy?.stop();
+      if (spec.scenario == 'background_load') await PlatformBridge.stopStress();
+      built.interpreter.close();
+    }
+    final f = await writer.flush();
+    onLog?.call('[EXPORT] ${f.path}');
+    return f;
+  }
+
+  Map<String, dynamic> _event(Decision d, double costMs) => {
+        'from_config': d.from.id,
+        'to_config': d.to.id,
+        'reason': reasonToSchema(d.reason),
+        'switch_cost_ms': costMs,
+      };
+
+  AdaptiveConfig _initialConfig(RunSpec spec, String deviceId, Map<String, double> priors, List<AdaptiveConfig> arms) {
+    switch (spec.controller) {
+      case 'fixed':
+        return AdaptiveConfig.parse(spec.configId!);
+      case 'default':
+        return AdaptiveConfig.pluginDefault;
+      case 'best_static':
+        final id = params.bestStatic(deviceId, spec.modelId);
+        if (id == null && !params.dev) throw StateError('No best_static for $deviceId|${spec.modelId} in campaign.json');
+        return AdaptiveConfig.parse(id ?? AdaptiveConfig.pluginDefault.id);
+      case 'oracle':
+        final s = params.oracleSchedule(deviceId, spec.modelId, spec.scenario);
+        if (s.isEmpty && !params.dev) throw StateError('No oracle schedule for $deviceId|${spec.modelId}|${spec.scenario}');
+        return s.isEmpty ? AdaptiveConfig.pluginDefault : AdaptiveConfig.parse(s.first.$2);
+      default: // adaptive: start from the decision-matrix prior (best expected), else plugin defaults
+        AdaptiveConfig? best;
+        double bestMs = double.infinity;
+        for (final c in arms) {
+          final v = priors[c.id];
+          if (v != null && v < bestMs && c.delegate != 'nnapi') {
+            best = c;
+            bestMs = v;
+          }
+        }
+        return best ?? AdaptiveConfig.pluginDefault;
+    }
+  }
+
+  /// Builds an interpreter for [c]. CPU threads are set via InterpreterOptions only (no explicit
+  /// XNNPackDelegate: its options struct crashed in tflite_flutter 0.12.1, see ADR-0012); whether
+  /// the requested threads are effective is checked by `threads_observed`.
+  Future<_Built> _build(ModelSpec model, AdaptiveConfig c, RuntimeFingerprint libFp, int? threadOverride) async {
+    if (c.delegate == 'nnapi') throw UnsupportedError('NNAPI not exposed by tflite_flutter 0.12.1');
+    final threadsBefore = ProcProbe.threadCount();
+    final sw = Stopwatch()..start();
+    Interpreter interpreter;
+    int? effective;
+    final path = c.precision == 'int8' ? model.int8File : model.fp32File;
+    if (c.isPluginDefault && threadOverride == null) {
+      interpreter = await Interpreter.fromAsset(path);
+    } else {
+      final options = InterpreterOptions();
+      if (c.delegate == 'cpu') {
+        effective = threadOverride ?? (c.threads == -1 ? null : c.threads);
+        if (effective != null) options.threads = effective;
+      } else if (c.delegate == 'gpu') {
+        options.addDelegate(GpuDelegateV2(options: GpuDelegateOptionsV2(isPrecisionLossAllowed: c.precision == 'int8')));
+      }
+      interpreter = await Interpreter.fromAsset(path, options: options);
+    }
+    sw.stop();
+    final threadsAfter = ProcProbe.threadCount();
+    final observed = (threadsBefore >= 0 && threadsAfter >= 0 && c.delegate == 'cpu') ? threadsAfter - threadsBefore + 1 : null;
+    return _Built(
+      interpreter,
+      c,
+      effective,
+      sw.elapsedMicroseconds / 1000.0,
+      libFp.withThreads(configured: c.delegate == 'cpu' ? c.threads : null, observed: observed),
+    );
+  }
+
+  Future<void> _waitCool() async {
+    var t = await SystemMetrics.getThermalStatus();
+    var n = 0;
+    while (t != 'none' && t != 'light' && n < 60) {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      t = await SystemMetrics.getThermalStatus();
+      n++;
+    }
+  }
+
+  Future<void> _preheat() async {
+    await PlatformBridge.startStress(math.max(params.stressThreads, 4));
+    final sw = Stopwatch()..start();
+    while (sw.elapsed.inSeconds < 900) {
+      final t = await SystemMetrics.getThermalStatus();
+      if (t == 'moderate' || t == 'severe' || t == 'critical') break;
+      await Future<void>.delayed(const Duration(seconds: 5));
+    }
+    await PlatformBridge.stopStress();
+  }
+}
+
+/// Energy sampling for unplugged energy runs (ADR-0014): current × voltage integrated per window,
+/// plus charge-counter delta. One `phase: energy` record per sample.
+class _EnergySampler {
+  final int intervalMs;
+  final RecordWriter writer;
+  Timer? _timer;
+  int _i = 0;
+  BatterySample? _last;
+  final Stopwatch _sw = Stopwatch();
+
+  /// Fields of the configuration active at sampling time (schema 1.2 requires them).
+  final Map<String, dynamic> Function() context;
+
+  _EnergySampler(this.intervalMs, this.writer, this.context);
+
+  void start() {
+    _sw.start();
+    _timer = Timer.periodic(Duration(milliseconds: intervalMs), (_) => _sample());
+  }
+
+  Future<void> _sample() async {
+    final s = await PlatformBridge.battery();
+    final dtMs = _sw.elapsedMicroseconds / 1000.0;
+    _sw.reset();
+    double? mj;
+    if (s.currentUa != null && s.voltageMv != null) {
+      // |I| (A) × V (V) × t (s) = J; × 1000 = mJ. Sign convention varies by vendor: magnitude used, probe documents it.
+      mj = (s.currentUa!.abs() / 1e6) * (s.voltageMv! / 1e3) * (dtMs / 1e3) * 1e3;
+    }
+    final dq = (_last?.chargeCounterUah != null && s.chargeCounterUah != null)
+        ? (s.chargeCounterUah! - _last!.chargeCounterUah!).toDouble()
+        : null;
+    writer.add({
+      ...context(),
+      'phase': 'energy',
+      'iteration': _i++,
+      'input_index': 0,
+      'status': 'ok',
+      'current_ua': s.currentUa?.toDouble(),
+      'voltage_mv': s.voltageMv?.toDouble(),
+      'charge_counter_uah': s.chargeCounterUah?.toDouble(),
+      'charge_uah_delta': dq,
+      'energy_mj': mj,
+      'energy_method': mj != null ? 'current_voltage' : (dq != null ? 'charge_counter' : 'none'),
+      'energy_sample_interval_ms': dtMs,
+      'is_charging': s.charging,
+    });
+    _last = s;
+  }
+
+  void stop() => _timer?.cancel();
+}

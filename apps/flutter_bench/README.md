@@ -53,3 +53,52 @@ adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es session 
 ```bash
 adb pull /sdcard/Android/data/pk.edu.uos.bench.flutter_bench/files/results/ data/raw/<device_id>/
 ```
+
+---
+
+## Adaptive mode (Phase 2, protocol-adaptive v1.0.0)
+
+A separate Dart entry point (`lib/main_adaptive.dart`) implements the MAPE-K loop of ADR-0012/0013.
+Benchmark mode (`lib/main.dart`, `lib/src/{config,harness,tasks,metrics,export,ui}`) is unchanged; the
+only shared edits are one channel registration line in `MainActivity.kt`, the `:stress` service in the
+manifest, an opt-in `LITERT_OVERRIDE` block in `android/app/build.gradle`, and two small asset folders.
+
+| File | MAPE-K role |
+|---|---|
+| `lib/src/adaptive/config_space.dart` | configuration space and `config_id` |
+| `lib/src/adaptive/fingerprint.dart` | runtime fingerprint: `TfLiteVersion()`, library SHA-256, threads observed (Analyze) |
+| `lib/src/adaptive/page_hinkley.dart` | two-sided Page-Hinkley change detector (Analyze) |
+| `lib/src/adaptive/mape_k.dart` | Monitor → Analyze → Plan step, drift attribution |
+| `lib/src/adaptive/selector.dart` | prior-seeded discounted-UCB / ε-greedy planner with budget, switch cost, hysteresis, memory cap |
+| `lib/src/adaptive/knowledge_base.dart` | Knowledge: reads `assets/kb/knowledge_base.json` |
+| `lib/src/adaptive/vision_preprocess.dart` | Dart and native pre-processing paths |
+| `lib/src/adaptive/adaptive_runner.dart` | Execute, injections, energy sampling, schema 1.2 records |
+| `android/.../AdaptiveChannels.kt`, `StressService.kt` | native decode/resize, battery, library hash, background stressor |
+
+### Build (APK goes to a separate file so the Phase 1 benchmark APK is not overwritten)
+```powershell
+cd apps/flutter_bench
+flutter build apk --release -t lib/main_adaptive.dart
+Move-Item build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-release-adaptive.apk -Force
+# Drift-injection build (runtime_version scenario): set LITERT_OVERRIDE=<litert version> before building.
+```
+Before building, generate the assets with `benchkit` (Task 5): `assets/adaptive/protocol.json`,
+`assets/adaptive/campaign.json`, `assets/kb/knowledge_base.json`.
+
+### Run
+```powershell
+adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode run --es model efficientdet_lite0 `
+  --es controller adaptive --es scenario steady --ei session 1 --ez autorun true
+```
+Extras: `mode` (`run`|`calibration`), `model`, `controller` (`default`|`best_static`|`adaptive`|`oracle`|`fixed`),
+`scenario`, `config_id` (calibration), `session`, `energy` (true = unplugged energy run), `dev`.
+Output: `/sdcard/Android/data/pk.edu.uos.bench.flutter_bench/files/results_phase2/*.jsonl` (schema 1.2).
+
+- **Pre-registration guard:** with unresolved (`null`) protocol parameters a run is refused unless `dev=true`.
+  Dev runs stamp `protocol_version: "1.0.0-dev"`, which fails the result schema, so they can never be
+  validated into `data/raw/`.
+- **Threads:** set through `InterpreterOptions.threads` only. The explicit `XNNPackDelegateOptions`
+  path crashed on 2026-11-21 (struct mismatch with LiteRT 2.20), so it is not used. Whether the requested
+  threads are effective is **not yet verified on a device**: check `runtime_fingerprint.threads_observed`.
+- **Parity test (device):** `flutter test integration_test/native_preprocess_parity_test.dart`.
+- Unit tests (no device): `flutter test test/adaptive` (synthetic traces only).

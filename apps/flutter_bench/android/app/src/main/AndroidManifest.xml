@@ -25,6 +25,11 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Phase 2: background-load stressor in its own process (harness-contract §7) -->
+        <service
+            android:name=".StressService"
+            android:exported="false"
+            android:process=":stress" />
     </application>
 </manifest>
 
