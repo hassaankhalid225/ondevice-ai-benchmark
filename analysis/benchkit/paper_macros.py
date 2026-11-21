@@ -26,7 +26,8 @@ def phase1_macros(summary: pd.DataFrame, comps: pd.DataFrame, *, n_raw: int, n_k
     e2e = comps[(comps.metric == "end_to_end_ms") & (comps.model_id == "efficientdet_lite0") & (comps.delegate == "gpu")]
     pss = comps[comps.metric == "pss_mb"]
     cpu32 = comps[(comps.metric == "inference_native_ms") & (comps.delegate == "cpu") & (comps.precision == "fp32")]
-    bnd = summary[(summary.metric == "boundary_overhead_ms") & (summary.platform == "flutter")]["median"]
+    # session-median based (comparisons.csv median_x), the same basis as the Phase 1 paper text (ADR-0015)
+    bnd = comps[comps.metric == "boundary_overhead_ms"]["median_x"]
     return {
         "PoneRawRecords": f"{n_raw:,}".replace(",", "{,}"),
         "PoneKeptRecords": f"{n_kept:,}".replace(",", "{,}"),
@@ -42,7 +43,7 @@ def phase1_macros(summary: pd.DataFrame, comps: pd.DataFrame, *, n_raw: int, n_k
         "PonePreprocRatioMax": _fmt(pre.ratio.max(), 1),
         "PoneDetGpuEteRatioMin": _fmt(e2e.ratio.min()),
         "PoneDetGpuEteRatioMax": _fmt(e2e.ratio.max()),
-        "PoneBoundaryFlutterMaxMs": _fmt(bnd.max(), 1),
+        "PoneBoundaryFlutterMaxMs": _fmt(bnd.max(), 2),
         "PonePssRatioMin": _fmt(pss.ratio.min()),
         "PonePssRatioMax": _fmt(pss.ratio.max()),
         "PoneCpuFpRatioMin": _fmt(cpu32.ratio.min()),
