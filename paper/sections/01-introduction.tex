@@ -18,7 +18,7 @@ To bridge this gap, we execute a controlled benchmark comparing release Flutter 
 This paper makes four contributions:
 \begin{itemize}
     \item \textbf{C1: Open-Source Benchmark Suite.} Symmetric Flutter and native Android harnesses enforcing a shared execution contract, SHA-256 checks, output verification, and a reproducible analysis pipeline.
-    \item \textbf{C2: Multi-Device Empirical Characterization.} Full evaluation of three models, two precisions, and three delegates across 16 alternating sessions ($47{,}156$ raw records, $46{,}316$ retained) plus cold launches and APK disassembly across two physical entry-tier smartphones running Android~9 and Android~12 Go.
+    \item \textbf{C2: Multi-Device Empirical Characterization.} Full evaluation of three models, two precisions, and three delegates across 16 alternating sessions ($47{,}156$ raw records, $46{,}316$ retained) plus cold launches and APK disassembly across two physical entry-tier smartphones running Android~9 and Android~12.
     \item \textbf{C3: Root-Cause Isolation.} Attribution of vision lags to pure-Dart decoding, sub-$5$\,ms FFI marshalling, and upstream LiteRT version/thread drift and unfreed \texttt{calloc} asset copies.
     \item \textbf{C4: Practitioner Decision Matrix.} Operational latency, break-even, and RAM thresholds for mobile AI architecture selection.
 \end{itemize}

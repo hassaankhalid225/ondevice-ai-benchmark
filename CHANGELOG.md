@@ -3,6 +3,23 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-11-22: Phase 1 paper text corrections (v0.3.1, ADR-0015)
+
+### Paper
+Sentences now match the generated data; data, analysis, figures and tables are unchanged:
+- GPU kernel equivalence holds in 5 of 8 configurations; Smart 7 EfficientDet-Lite0 GPU is 15–19 % slower in Flutter.
+- Decode slowdown is 4.20–11.49×.
+- FFI marshalling is 0.65–5.65 ms.
+- Smart 7 CPU kernel ratios are 1.00–1.25.
+- Holm p ranges were updated.
+- "Android 12 Go" became "Android 12".
+- The Smart 7 Native LiteRT 2.20.0 build is now stated in the methodology.
+
+The EXP-001 one-pager gained a scope note.
+
+### Decisions
+- ADR-0015: correct the text before the first public release, as `v0.3.1-multidevice`.
+
 ## 2026-11-21: Multi-Device Joint Analysis & Paper Revision (Hot 8 + Smart 7, 46,316 Records)
 
 ### Paper & Analysis

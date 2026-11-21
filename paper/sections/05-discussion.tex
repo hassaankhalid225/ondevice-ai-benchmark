@@ -1,9 +1,10 @@
 \section{Discussion and Practitioner Guidelines}\label{sec:discussion}
 
 \subsection{Mechanisms Behind Observed Overheads}
-Crossing the Dart FFI boundary itself adds negligible absolute overhead ($< 5$\,ms); the sharp latency, memory, and CPU divergences on this entry-tier device stem from three concrete architectural mechanisms:
+% corrected 2026-11-22 (ADR-0015): values from data/processed/comparisons.csv
+Crossing the Dart FFI boundary itself adds small absolute overhead (at most $5.65$\,ms); the sharp latency, memory, and CPU divergences on these entry-tier devices stem from three concrete architectural mechanisms:
 
-\textbf{Single-Thread Non-SIMD Image Decoding vs.\ Native Codecs:} Once tensors enter native GPU buffers, kernel times equalize via TOST parity on three of four shared configurations. Vision end-to-end gaps ($1.91\text{--}2.00\times$ on GPU EfficientDet-Lite0) originate upstream because the popular pure-Dart \texttt{image}~4.3.0 decoder parses JPEG Huffman trees, YCbCr colorspaces, and bilinear weights using scalar Dart bytecode loops on a single Dart isolate thread, without C++ \texttt{libjpeg-turbo} assembly or ARM~NEON vectorization used by Android's \texttt{BitmapFactory}. Beyond inflating host CPU usage during GPU inference, slow preprocessing compresses GPU acceleration margins enough to nearly quadruple EfficientDet-Lite0's shader warmup break-even horizon ($32 \to 114$ runs).
+\textbf{Single-Thread Non-SIMD Image Decoding vs.\ Native Codecs:} Once tensors enter native GPU buffers, kernel times reach TOST parity on five of eight shared GPU configurations. Vision end-to-end gaps ($1.57\text{--}2.00\times$ on GPU EfficientDet-Lite0) originate upstream because the popular pure-Dart \texttt{image}~4.3.0 decoder parses JPEG Huffman trees, YCbCr colorspaces, and bilinear weights using scalar Dart bytecode loops on a single Dart isolate thread, without C++ \texttt{libjpeg-turbo} assembly or ARM~NEON vectorization used by Android's \texttt{BitmapFactory}. Beyond inflating host CPU usage during GPU inference, slow preprocessing compresses GPU acceleration margins enough to nearly quadruple EfficientDet-Lite0's shader warmup break-even horizon ($32 \to 114$ runs).
 
 \textbf{Unfreed Heap Buffer Copies vs.\ Zero-Copy \texttt{mmap}:} Subtracting Flutter's $+37.99$\,MiB fixed Dart~VM baseline still leaves large incremental PSS premiums during active inference. Inspection of \texttt{tflite\_flutter}'s \texttt{Interpreter.fromAsset()} shows that asset bytes loaded through Dart \texttt{rootBundle} are duplicated via \texttt{calloc<Uint8>} inside \texttt{Model.fromBuffer()} without releasing that intermediate allocation on teardown, keeping an anonymous copy resident alongside LiteRT's tensor arena. Native \texttt{FileChannel.map()} maps uncompressed APK assets read-only via \texttt{mmap}, allowing the kernel to demand-page weights without extra heap copies or slow user-space memcpy during CPU model initialization.
 
@@ -25,7 +26,7 @@ Table~\ref{tab:guidelines} distills our measurements on entry-tier hardware into
 \midrule
 \textbf{Single-Shot / Triggered Vision} & Photo tagging, offline OCR, document capture & \textbf{Standard Flutter} & Acceptable when target UX tolerates $\ge 250$\,ms response ($69\text{--}103$\,ms Dart decode stays minor) and GPU TOST parity ($\mathcal{R} \approx 1.00$) preserves shared UI velocity. \\
 \addlinespace
-\textbf{Textual / NLP Inference} & Local QA, sentiment, intent classification & \textbf{Standard Flutter (Flat \texttt{TypedData})} & Tokenization takes $<0.5$\,ms and FFI adds $<5$\,ms ($<10\%$ of total GPU latency); passing flat \texttt{Float32List} buffers recovers near-zero marshalling lag. \\
+\textbf{Textual / NLP Inference} & Local QA, sentiment, intent classification & \textbf{Standard Flutter (Flat \texttt{TypedData})} & Tokenization takes $<0.5$\,ms and FFI adds at most $5.65$\,ms ($<10\%$ of total GPU latency); passing flat \texttt{Float32List} buffers recovers near-zero marshalling lag. \\
 \addlinespace
 \textbf{Real-Time Vision Streams} & Live detection overlays, AR tracking & \textbf{Hybrid Flutter (Native Codec Plugin)} & Required above \textbf{$>15$\,FPS} ($<66.7$\,ms frame budget): pure-Dart decoding ($68.5\text{--}103.2$\,ms) breaches budget before inference runs; native YUV channels unlock $>30$\,FPS. \\
 \addlinespace
