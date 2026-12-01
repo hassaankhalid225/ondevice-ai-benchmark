@@ -4,24 +4,48 @@ Dear Prof. Li,
 
 Thank you again for your comments. Below is the refined plan. A one-page version is attached.
 
-Working title: Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps: Adapting the Whole Pipeline under Dependency-Induced Uncertainty.
+Working title: Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps under Interacting Uncertainties.
 
-Motivation. In my benchmark of Flutter and native Android apps on two entry-tier phones, GPU kernel time was equivalent between the stacks. The real costs were outside inference. Pure-Dart image decoding was up to 10.5 times slower than native codecs, which made end-to-end GPU detection 1.57 to 2.00 times slower. Default dependency resolution also changed the LiteRT version and thread defaults without warning, which changed CPU latency by up to 2 times. A static decision matrix cannot react to any of this at runtime.
+Motivation. In my benchmark of Flutter and native Android apps on two entry-tier phones (46,316 measurements), GPU kernel time was equivalent between the stacks in five of eight shared GPU configurations. The larger costs were outside the kernel. Pure-Dart image decoding was 4.2 to 11.5 times slower than native codecs, which made end-to-end GPU object detection 1.57 to 2.00 times slower. Default dependency resolution also linked a different LiteRT version and thread default without warning, which changed default CPU latency by up to 2 times on one phone. A static decision matrix cannot react to any of this at runtime, and these conditions often occur together.
 
 Research questions.
 RQ1: How much does whole-pipeline adaptation (delegate, threads, precision, and whether pre-processing runs in Dart or natively) improve latency, memory and energy compared with the default and the best static configuration?
 RQ2: Can the app detect dependency-induced drift at runtime, and how quickly does it recover?
-RQ3: What overhead does the adaptation loop add on entry-tier devices?
+RQ3: Do combinations of uncertainty sources (for example drift together with heat) break the latency requirement when no single source does, and does an interaction-aware loop handle them better than a loop that treats each source separately?
+RQ4: What overhead does the adaptation loop add on entry-tier devices?
 
-Approach. A MAPE-K loop inside the Flutter app. Monitor: per-stage latency (decode, pre-processing, FFI, kernel), memory, thermal state and background load. Analyze: compare against a knowledge base built from the benchmark data; fingerprint the loaded runtime at start-up (version read from the library, library hash, effective threads); and run a Page-Hinkley change detector on each stage. Plan: a selector initialised from the decision matrix, with a small exploration budget, a memory cap, switch-cost awareness and hysteresis. Execute: switch the delegate, threads or precision, and switch pre-processing between Dart and a native codec.
+Approach. A MAPE-K loop inside the Flutter app.
+- Monitor: per-stage latency (decode, pre-processing, FFI, kernel), memory, thermal state and background load.
+- Analyze, in this order:
+  1. At start-up, compare a runtime fingerprint (library version, library hash, effective threads) with a knowledge base built from the benchmark data.
+  2. Check windowed per-stage latency against an expected envelope.
+  3. Run a Page-Hinkley change detector and attribute each alarm to drift, heat or load.
+- Plan: a selector initialised from the decision matrix, with a small exploration budget, a memory cap, switch-cost awareness and hysteresis.
+- Execute: switch the delegate, threads or precision, and switch pre-processing between Dart and a native codec.
 
-Uncertainty model. I will frame five sources with the vocabulary of your TAAS 2026 roadmap: dependency drift, device heterogeneity, thermal state, background load and input modality. The central interaction is that heat or background load can look like dependency drift, so separating them is part of the contribution. [TO FILL AFTER READING: one sentence on how the sources map to the roadmap's concepts.] I could not access the full text of the roadmap yet. Could you share the accepted manuscript?
+Uncertainty model. I frame six sources: dependency drift, device heterogeneity, thermal state, background load, input modality and measurement noise.
+- Confluence points: the planner's configuration decision and a p95 latency bound.
+- Expected interactions:
+  - drift and heat both slow the CPU kernel and may amplify each other;
+  - heat or load can look like drift at the detector threshold;
+  - a tactic such as moving to the GPU can trade CPU contention for warm-up and heat.
+- Analysis: I follow the identify, expand-to-tuples, filter and quantify workflow. I list the sources, expand them to the pairs that share a stage, and measure those pairs in a small factorial experiment.
+I could not access the full text of your TAAS 2026 roadmap because it is still under embargo, so I took this vocabulary from its abstract, the UNISON seminar report and the MODELS 2022 paper. Could you share the accepted manuscript, so that I can align the framing with the roadmap itself?
 
-Evaluation. 4 to 6 Android devices across entry, mid and high tiers. Baselines: default, best static and an offline oracle. Scenarios: steady state, injected drift (a changed thread default and a different LiteRT build), background CPU load and thermal stress. Metrics: latency, memory, energy (battery fuel gauge, unplugged), time to detect and recover from drift, and loop overhead. The statistics follow my first paper: session medians, Mann-Whitney U, Cliff's delta, bootstrap confidence intervals and Holm correction.
+Evaluation.
+- Devices: 4 to 6 Android devices across entry, mid and high tiers.
+- Controllers: default, best static, single-source adaptive, interaction-aware adaptive, and an offline oracle.
+- Scenarios: steady state, injected drift (a changed thread default and a different LiteRT build), background CPU load, thermal stress, and a small set of their pairs.
+- Metrics: latency including p95 and requirement violations, memory, energy (battery fuel gauge, unplugged), time to detect and recover from drift, false alarms and wrong attributions, and loop overhead.
+- Statistics: the same as my first paper (session medians, Mann-Whitney U, Cliff's delta, bootstrap confidence intervals and Holm correction).
 
-Main threats. Energy comes from the battery fuel gauge rather than an external power monitor. Injected drift may not match drift in the field. Results cover one runtime and Android only.
+Main threats. Energy comes from the battery fuel gauge rather than an external power monitor. Injected drift may not match drift in the field. The factorial pairs multiply the number of runs. Results cover one runtime and Android only.
 
-Timeline. December: adaptation loop and drift detection. January: more devices and experiments. February: analysis and writing. March: full draft to you.
+Timeline.
+- December: adaptation loop, fingerprint, envelope check and drift detection.
+- January: more devices and experiments.
+- February: analysis and writing.
+- March: full draft to you.
 
 Target venue. JSS or IST, or ACM TAAS if the self-adaptive part becomes strong.
 

@@ -1,81 +1,147 @@
-# Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps: Adapting the Whole Pipeline under Dependency-Induced Uncertainty
+# Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps under Interacting Uncertainties
 
-*Refined plan (draft, 2026-11-22), Hassaan Khalid, University of Sargodha. For discussion with the co-author.*
-*Slots marked **[TO FILL AFTER READING]** depend on the full text of Cámara et al. (TAAS 2026), which I have not yet read.*
+*Refined plan (draft, updated 2026-12-02), Hassaan Khalid, University of Sargodha. For discussion with the co-author.*
+*The full text of Cámara et al. (TAAS 2026) is embargoed and was not read. The uncertainty vocabulary below is taken
+from its abstract and, in detail, from the two open sources it builds on: the UNISON seminar report (NII Shonan
+No. 232) and Cámara et al. (MODELS 2022). Notes: `literature/notes/camara2026-uncertainty-interaction.md`.*
+*Changed from the 22 Nov draft: (a) Phase 1 numbers corrected after the ADR-0015 audit; (b) the uncertainty
+section filled in; (c) the title, RQ-A3/RQ-A4 and the evaluation design are new **proposals**. They still need the
+author's approval and must be checked against spec §5 (`AGENT_PROMPT_self_adaptive_extension.md`, not yet in the repo).*
 
-**Motivation.** In our benchmark of Flutter and native Android apps (two entry-tier phones, 46,316 retained
-records), GPU kernel time was equivalent between the stacks (median ratios 0.99–1.00). The real costs were
-outside inference: pure-Dart image decoding was up to 10.5× slower than native codecs, which made
-end-to-end GPU detection 1.57–2.00× slower. Default dependency resolution also silently changed the LiteRT
-version and thread defaults, which changed FP32 CPU latency by up to 2×. The paper ends with a static
-decision matrix. A static rule cannot react to the device, to load or temperature, or to a runtime that is
-not the one the developer declared.
+**Motivation.** We benchmarked Flutter against native Android apps on two entry-tier phones (46,316 retained
+records):
+- **GPU kernel.** Kernel time was equivalent (±5 %, TOST) in five of eight shared GPU configurations.
+  Two were slower under Flutter (EfficientDet-Lite0 on one phone, 15–19 %), and one was inconclusive.
+- **Outside the kernel.** The larger costs were here. Pure-Dart image decoding was 4.2–11.5× slower than native
+  codecs, which made end-to-end GPU object detection 1.57–2.00× slower.
+- **Dependency defaults.** Default dependency resolution silently linked a different LiteRT version and thread
+  default. This changed default CPU latency by up to 2× on one phone.
 
-**Gap.** Existing adaptive on-device inference work (e.g. runtime model selection [Taylor et al. 2018],
-processor coordination [Band, 2022], runtime reconfiguration [LiteReconfig, 2022]) adapts the model or the
-processor, mostly in native or system-level settings. To our knowledge *(to be confirmed in the literature
-review)*: (i) no approach adapts pipeline steps outside the model, such as where pre-processing runs, in
-cross-platform apps; (ii) uncertainty research on self-adaptive systems does not treat dependency
-resolution as a runtime uncertainty source.
+The paper ends with a static decision matrix. A static rule cannot react to the device, to load or temperature,
+or to a runtime that is not the one the developer declared. These conditions also occur together.
+
+**Gap.** Existing adaptive on-device inference adapts the model or the processor, mostly in native or
+system-level settings: runtime model selection [Taylor et al. 2018], processor coordination [Band, 2022] and
+runtime reconfiguration [LiteReconfig, 2022]. To our knowledge *(to be confirmed in the literature review)*:
+- no approach adapts pipeline steps outside the model in cross-platform apps, such as where pre-processing runs;
+- uncertainty research on self-adaptive systems has not treated dependency resolution as a runtime uncertainty
+  source;
+- no empirical mobile case study measures how such sources *interact* [Cámara et al. 2022; UNISON 2026].
 
 **Contributions.**
 1. A whole-pipeline adaptation space for cross-platform apps: delegate, threads and precision, plus the
    pre-processing path (Dart or native).
-2. Dependency drift as a runtime uncertainty source: a runtime fingerprint at start-up plus online
-   change detection, with a method to inject drift for experiments.
-3. An evaluation on 4–6 Android devices (entry/mid/high) with energy, against default, best-static and
-   oracle baselines, under four uncertainty scenarios.
+2. Dependency drift as a runtime uncertainty source, detected first by a runtime fingerprint (observed directly)
+   and only then by latency change detection.
+3. An empirical study of uncertainty interaction on 4–6 Android devices (entry/mid/high) with energy. It
+   compares an interaction-aware loop with a single-source loop and with default, best-static and oracle
+   baselines.
 4. An open artifact: apps, protocol, data and analysis, extending the Phase 1 benchmark.
 
-**Research questions.**
+**Research questions** (RQ-A3 and RQ-A4 are proposals).
 - **RQ-A1:** How much does whole-pipeline adaptation improve latency, memory and energy compared with the
   default and the best static configuration, across devices?
 - **RQ-A2:** Can the app detect dependency-induced drift at runtime, and how quickly does it recover?
-- **RQ-A3:** What overhead does the adaptation loop add on entry-tier devices?
+- **RQ-A3:** Do combinations of uncertainty sources (e.g. drift with heat) break the latency requirement when no
+  single source does? Does an interaction-aware loop handle them better than a single-source loop?
+- **RQ-A4:** What overhead does the adaptation loop add on entry-tier devices?
 
 **Approach (MAPE-K inside the Flutter app).**
-- *Monitor:* per-stage latency (decode, pre-process, FFI, kernel), memory, thermal status, background CPU load.
-- *Analyze:* compare observations with a knowledge base built from the benchmark data. Fingerprint the loaded
-  runtime at start-up (version from the library, library hash, effective threads). Run a Page-Hinkley
-  change detector on the log latency of each stage.
-- *Plan:* a selector initialised from the decision matrix, with a small exploration budget. It respects a
-  memory cap and an accuracy guard for INT8, weighs switch cost (GPU initialisation takes seconds on
-  entry-tier GPUs), and uses hysteresis.
-- *Execute:* switch delegate, threads or precision between inferences, and switch pre-processing between
-  Dart and a native codec through a platform channel.
+- *Monitor:* per-stage latency (decode, pre-process, FFI, kernel), memory, thermal status and background CPU
+  load.
+- *Analyze*, in this order:
+  1. At start-up, compare the runtime fingerprint (library version, library hash, effective threads) with the
+     knowledge base built from the benchmark data.
+  2. Check windowed per-stage latency residuals against an expected envelope.
+  3. Run a Page-Hinkley change detector per stage, and attribute each alarm to drift, heat or load using the
+     covariates.
+- *Plan:* a selector initialised from the decision matrix, with:
+  - a small exploration budget;
+  - a memory cap and an accuracy guard for INT8;
+  - awareness of switch cost (GPU initialisation takes seconds on entry-tier GPUs);
+  - hysteresis.
+- *Execute:* switch delegate, threads or precision between inferences, and switch pre-processing between Dart
+  and a native codec through a platform channel.
 
-**Uncertainty model.** The vocabulary is from Cámara et al.'s abstract: sources, propagation, confluence,
-interaction, relevance. The exact definitions are **[TO FILL AFTER READING]**.
+**Uncertainty model.** Terms follow the UNISON seminar, whose outcomes the TAAS roadmap reports:
 
-| Our source | How it shows | Where it propagates | Expected interactions | Classification in the roadmap |
+| Term | Meaning |
+|---|---|
+| Source | where uncertainty arises |
+| Propagation | how it flows to other variables |
+| Confluence | where several paths meet at one variable |
+| Interaction | their combined effect there |
+| Relevant interaction | the combination crosses a requirement-relevant decision boundary that no subset crosses alone |
+
+The source categories are from MODELS 2022 (§2.1).
+
+| Our source | How it shows | Category (MODELS 2022) | Propagates to | How we observe it |
 |---|---|---|---|---|
-| Dependency/build drift | runtime version, thread defaults | CPU kernel latency | with device (thread contention differs by SoC), with thermal | [TO FILL AFTER READING] |
-| Device heterogeneity | SoC, GPU driver, delegate support, RAM | all stages; feasible configurations | with drift; with memory cap | [TO FILL AFTER READING] |
-| Thermal state | thermal status, DVFS | kernel and pre-processing | with background load; with switch decisions (GPU vs CPU heat) | [TO FILL AFTER READING] |
-| Background load | other-process CPU | Dart pre-processing, CPU kernel | with thermal; may mask or mimic drift | [TO FILL AFTER READING] |
-| Input modality | image vs text, input size | which stage dominates | changes the value of the pre-processing knob | [TO FILL AFTER READING] |
+| Dependency/build drift | runtime version, thread defaults | managed system (parts evolve in unplanned ways) | CPU kernel latency | directly: runtime fingerprint |
+| Device heterogeneity | SoC, GPU driver, delegate support, RAM | resources | all stages; the feasible configurations | device profile in the knowledge base |
+| Thermal state | thermal status, DVFS | environment / resources | kernel and pre-processing | coarse surrogate: Android thermal status |
+| Background load | other-process CPU | environment | Dart pre-processing, CPU kernel | surrogate: background CPU share |
+| Input modality | image vs text, input size | environment | which stage dominates | known per request |
+| Measurement noise | latency jitter | adaptation functions (imperfect sensing) | every Analyze decision | windowing, change detection |
 
-The key point for the paper: background load or heat can look like drift. Separating them (per-stage
-detectors plus thermal and load covariates) is an uncertainty-interaction problem, not just tuning.
-**[TO FILL AFTER READING: link to the roadmap's workflow for identifying, filtering and assessing interactions.]**
+*Confluence points:* the planner's configuration decision, and the latency requirement (a p95 bound, TBD).
+
+*Expected interactions:*
+- **Drift and heat** both slow the CPU kernel and may amplify each other (augmentation).
+- **Heat or load can mimic drift** at the detector threshold. This is like the sensing-plus-model example in
+  MODELS 2022, where two sources together cause spurious adaptation.
+- **A tactic can trade one uncertainty for another** (conflict). For example, moving to the GPU avoids CPU
+  contention but adds shader warm-up and heat.
+
+*Workflow (UNISON):*
+1. Identify the six sources above.
+2. Expand to pairs that share a stage: drift × heat, drift × load, heat × load.
+3. Filter qualitatively.
+4. Quantify the remaining pairs in a small factorial experiment.
+5. Report which interactions are relevant, i.e. cross the p95 bound.
 
 **Evaluation.**
 - *Devices:* 4–6 Android devices across entry, mid and high tiers.
-- *Controllers:* default, best static, adaptive, oracle.
-- *Scenarios:* steady, injected dependency drift (thread default; a different LiteRT build), background CPU
-  load, thermal pre-heat.
-- *Metrics:* end-to-end latency, memory, energy (battery fuel gauge, unplugged), detection delay, false
-  alarms, recovery time, loop overhead.
+- *Controllers:* default, best static, single-source adaptive (latency change only), interaction-aware adaptive,
+  oracle.
+- *Scenarios:*
+  - single factors: steady, injected dependency drift (thread default; a different LiteRT build), background CPU
+    load, thermal pre-heat;
+  - a small factorial set of their pairs.
+- *Metrics:*
+  - end-to-end and p95 latency, and requirement violations;
+  - memory;
+  - energy (battery fuel gauge, unplugged);
+  - detection delay, false alarms and wrong attributions;
+  - recovery time and loop overhead.
 - *Statistics:* the same as the benchmark (session medians, Mann–Whitney U, Cliff's δ, bootstrap CIs, Holm).
 
 **Threats.**
 - Energy comes from the battery fuel gauge, not an external monitor.
 - Injected drift may not represent real-world drift.
 - Thresholds tuned on the same devices risk optimism, so calibration and evaluation use separate sessions.
+- Factorial cells multiply runs, so pairs only.
 - One runtime (LiteRT), Android only.
 - Device availability for the mid and high tiers.
 
-**Timeline.** December 2026: loop and drift detection. January 2027: devices and experiments. February
-2027: analysis and writing. March 2027: full draft.
+**Timeline.**
+
+| Month | Work |
+|---|---|
+| December 2026 | loop, fingerprint, envelope and drift detection |
+| January 2027 | devices and experiments |
+| February 2027 | analysis and writing |
+| March 2027 | full draft |
 
 **Venue.** JSS or IST. ACM TAAS if the self-adaptive contribution is strong enough.
+
+**References in this plan.**
+
+| Short form | Reference |
+|---|---|
+| Cámara et al. 2022 | MODELS 2022, doi:10.1145/3550355.3552438 |
+| Cámara et al. 2026 | ACM TAAS, doi:10.1145/3846384 (full text not read) |
+| UNISON 2026 | NII Shonan Meeting Report No. 232 |
+| Taylor et al. 2018 | LCTES 2018 |
+| Band | MobiSys 2022 |
+| LiteReconfig | EuroSys 2022 |

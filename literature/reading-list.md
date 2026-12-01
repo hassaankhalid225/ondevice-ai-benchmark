@@ -68,16 +68,16 @@ Relevance notes come from title and venue; confirm against the abstract before c
 | Key | Paper (short) | Theme | Rel. | Status |
 |---|---|---|---|---|
 | taylor2018adaptive | Adaptive DL model selection on embedded systems (LCTES 2018) | runtime configuration selection | ★★★ | to-read |
-| fang2018nestdnn | NestDNN (MobiCom 2018) | resource-aware adaptive on-device DL | ★★ | to-read (TODO-verify) |
-| jeong2022band | Band: multi-DNN inference on heterogeneous mobile processors (MobiSys 2022) | processor/delegate selection | ★★★ | to-read (TODO-verify) |
-| xu2022litereconfig | LiteReconfig (EuroSys 2022) | runtime reconfiguration on mobile GPUs | ★★★ | to-read (TODO-verify) |
+| fang2018nestdnn | NestDNN (MobiCom 2018) | resource-aware adaptive on-device DL | ★★ | to-read |
+| jeong2022band | Band: multi-DNN inference on heterogeneous mobile processors (MobiSys 2022) | processor/delegate selection | ★★★ | to-read |
+| xu2022litereconfig | LiteReconfig (EuroSys 2022) | runtime reconfiguration on mobile GPUs | ★★★ | to-read |
 | kephart2003vision | The Vision of Autonomic Computing (IEEE Computer 2003) | MAPE-K origin | ★★ | to-read |
 | weyns2020introduction | An Introduction to Self-adaptive Systems (Wiley 2020) | SAS textbook | ★★ | to-read |
-| esfahani2013uncertainty | Uncertainty in Self-Adaptive Software Systems (SEfSAS II, 2013) | uncertainty sources | ★★ | to-read (TODO-verify) |
-| mahdavihezavehi2017classification | Classification framework of uncertainty in SAS (2017) | uncertainty taxonomy | ★★ | to-read (TODO-verify) |
+| esfahani2013uncertainty | Uncertainty in Self-Adaptive Software Systems (SEfSAS II, 2013) | uncertainty sources | ★★ | to-read |
+| mahdavihezavehi2017classification | Classification framework of uncertainty in SAS (2017) | uncertainty taxonomy | ★★ | to-read |
 | page1954continuous | Continuous Inspection Schemes (Biometrika 1954) | CUSUM / change detection | ★★ | to-read |
 | decan2021what | Package dependencies and semantic versioning (TSE 2021) | dependency drift | ★★ | to-read |
-| raemaekers2017semantic | Breaking changes in the Maven repository (JSS 2017) | dependency drift | ★★ | to-read (TODO-verify) |
+| raemaekers2017semantic | Breaking changes in the Maven repository (JSS 2017) | dependency drift | ★★ | to-read |
 | dinucci2017software | Software-based energy profiling of Android apps (SANER 2017) | energy measurement validity | ★★ | to-read |
 | hoque2015modeling | Modeling, profiling and debugging mobile energy (CSUR 2015) | energy measurement | ★★ | to-read |
 
