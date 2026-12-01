@@ -26,18 +26,30 @@ PHASE2_CAL_RE = re.compile(
     r"^(?P<date>\d{8})_flutter_(?P<model>[a-z0-9_]+?)_(?P<config_id>(?:cpu[124]|cpudef|gpu|nnapi)_(?:fp32|int8)_(?:dart|native))_"
     r"calibration(?:-(?P<scenario>background_load|thermal))?_s(?P<session>\d{2})\.jsonl$"
 )
+# Idle-app energy baseline (ADR-0014): model loaded in one fixed config, no inference.
+PHASE2_IDLE_RE = re.compile(
+    r"^(?P<date>\d{8})_flutter_(?P<model>[a-z0-9_]+?)_(?P<config_id>(?:cpu[124]|cpudef|gpu|nnapi)_(?:fp32|int8)_(?:dart|native))_"
+    r"idle_s(?P<session>\d{2})\.jsonl$"
+)
+
+
+def is_phase2_name(name: str) -> bool:
+    return any(r.match(name) for r in (PHASE2_RUN_RE, PHASE2_CAL_RE, PHASE2_IDLE_RE))
 
 
 def _check_phase2_name(name: str, rec: dict, lineno: int, errors: list[str]) -> None:
-    run, cal = PHASE2_RUN_RE.match(name), PHASE2_CAL_RE.match(name)
-    if not run and not cal:
+    run, cal, idle = PHASE2_RUN_RE.match(name), PHASE2_CAL_RE.match(name), PHASE2_IDLE_RE.match(name)
+    if not run and not cal and not idle:
         errors.append(f"line {lineno}: Phase 2 filename does not match harness-contract §7.4")
         return
     if run:
         expected = {"controller": run.group("controller"), "scenario": run.group("scenario"), "model_id": run.group("model")}
-    else:
+    elif cal:
         expected = {"controller": "fixed", "scenario": cal.group("scenario") or "calibration", "model_id": cal.group("model")}
-    m = run or cal
+    else:
+        expected = {"controller": "fixed", "scenario": "steady", "model_id": idle.group("model"),
+                    "config_id": idle.group("config_id"), "phase": "idle"}
+    m = run or cal or idle
     for key, val in expected.items():
         if rec.get(key) != val:
             errors.append(f"line {lineno}: {key}={rec.get(key)!r} disagrees with filename")
@@ -66,7 +78,7 @@ def validate_file(path: Path, validator: Draft202012Validator, *, allow_syntheti
     """Validate one JSONL file: filename convention, JSON syntax, schema, consistency, synthetic flag."""
     report = FileReport(path=Path(path))
     m = FILENAME_RE.match(report.path.name)
-    phase2_name = bool(PHASE2_RUN_RE.match(report.path.name) or PHASE2_CAL_RE.match(report.path.name))
+    phase2_name = is_phase2_name(report.path.name)
     if not m and not phase2_name:
         report.errors.append("filename does not match <YYYYMMDD>_<platform>_<model>_<precision>_<delegate>_sNN.jsonl"
                              " (Phase 1) or harness-contract §7.4 (Phase 2)")

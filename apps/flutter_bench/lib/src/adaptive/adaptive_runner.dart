@@ -28,7 +28,8 @@ import 'vision_preprocess.dart';
 
 /// One app launch = one run.
 class RunSpec {
-  /// `run` (controller × scenario) or `calibration` (one fixed config, warm-up + measure).
+  /// `run` (controller × scenario), `calibration` (one fixed config, warm-up + measure) or
+  /// `idle` (energy baseline: the model is loaded in one fixed config, no inference, ADR-0014).
   final String mode;
   final String modelId;
 
@@ -37,7 +38,7 @@ class RunSpec {
 
   /// steady | drift_injected | background_load | thermal | calibration
   final String scenario;
-  final String? configId; // calibration only
+  final String? configId; // calibration and idle only
   final int session;
   final bool energy;
 
@@ -110,10 +111,16 @@ class AdaptiveRunner {
       },
       fileName: RecordWriter.fileNameFor(
         modelId: spec.modelId,
-        middle: spec.mode == 'calibration' ? '${spec.configId}_${spec.scenario == 'calibration' ? 'calibration' : 'calibration-${spec.scenario}'}' : '${spec.controller}_${spec.scenario}',
+        middle: switch (spec.mode) {
+          'calibration' => '${spec.configId}_${spec.scenario == 'calibration' ? 'calibration' : 'calibration-${spec.scenario}'}',
+          'idle' => '${spec.configId}_idle',
+          _ => '${spec.controller}_${spec.scenario}',
+        },
         session: spec.session,
       ),
     );
+
+    if (spec.mode == 'idle') return _idleBaseline(spec, modelSpec, libFp, writer);
 
     // Inputs preloaded: t0 = encoded bytes in memory (contract §7.2).
     final jpegs = <Uint8List>[];
@@ -393,6 +400,45 @@ class AdaptiveRunner {
     return f;
   }
 
+  /// Idle-app energy baseline (ADR-0014): load the model in one fixed configuration, run no
+  /// inference, and sample the battery for `energy.idle_baseline_seconds`. Records use
+  /// `phase: idle`, controller `fixed` and scenario `steady`. The baseline is reported next to
+  /// energy per inference, never silently subtracted.
+  Future<File> _idleBaseline(RunSpec spec, ModelSpec modelSpec, RuntimeFingerprint libFp, RecordWriter writer) async {
+    if (spec.configId == null) throw ArgumentError('idle mode needs --es config_id');
+    if (spec.controller != 'fixed' || spec.scenario != 'steady') {
+      throw ArgumentError('idle mode records controller=fixed, scenario=steady');
+    }
+    await _waitCool();
+    final config = AdaptiveConfig.parse(spec.configId!);
+    final built = await _build(modelSpec, config, libFp, null);
+    final sampler = _EnergySampler(
+      params.energySampleMs,
+      writer,
+      () => {
+        'model_sha256': config.precision == 'int8' ? modelSpec.int8Sha256 : modelSpec.fp32Sha256,
+        'precision': config.precision,
+        'delegate': config.delegate,
+        'threads': config.delegate == 'cpu' ? config.threads : -1,
+        'config_id': config.id,
+        'preprocess_path': config.preprocessPath.name,
+        'runtime_fingerprint': built.fingerprint.toJson(),
+      },
+      phase: 'idle',
+    );
+    onLog?.call('[IDLE] ${config.id}: ${params.idleBaselineSeconds} s, no inference');
+    sampler.start();
+    try {
+      await Future<void>.delayed(Duration(seconds: params.idleBaselineSeconds));
+    } finally {
+      sampler.stop();
+      built.interpreter.close();
+    }
+    final f = await writer.flush();
+    onLog?.call('[EXPORT] ${f.path}');
+    return f;
+  }
+
   Map<String, dynamic> _event(Decision d, double costMs) => {
         'from_config': d.from.id,
         'to_config': d.to.id,
@@ -485,10 +531,11 @@ class AdaptiveRunner {
 }
 
 /// Energy sampling for unplugged energy runs (ADR-0014): current × voltage integrated per window,
-/// plus charge-counter delta. One `phase: energy` record per sample.
+/// plus charge-counter delta. One `phase: energy` record per sample (`phase: idle` for the baseline).
 class _EnergySampler {
   final int intervalMs;
   final RecordWriter writer;
+  final String phase;
   Timer? _timer;
   int _i = 0;
   BatterySample? _last;
@@ -497,7 +544,7 @@ class _EnergySampler {
   /// Fields of the configuration active at sampling time (schema 1.2 requires them).
   final Map<String, dynamic> Function() context;
 
-  _EnergySampler(this.intervalMs, this.writer, this.context);
+  _EnergySampler(this.intervalMs, this.writer, this.context, {this.phase = 'energy'});
 
   void start() {
     _sw.start();
@@ -518,7 +565,7 @@ class _EnergySampler {
         : null;
     writer.add({
       ...context(),
-      'phase': 'energy',
+      'phase': phase,
       'iteration': _i++,
       'input_index': 0,
       'status': 'ok',

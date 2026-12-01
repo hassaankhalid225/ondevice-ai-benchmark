@@ -59,6 +59,9 @@ class AdaptiveParams {
   final int? threadDriftAt;
   final int pssEveryN, thermalEveryN, bgCpuEveryN;
   final int energySampleMs;
+
+  /// Length of the idle-app energy baseline (protocol `energy.idle_baseline_seconds`, ADR-0014).
+  final int idleBaselineSeconds;
   final Map<String, dynamic> campaign;
 
   const AdaptiveParams({
@@ -77,6 +80,7 @@ class AdaptiveParams {
     required this.thermalEveryN,
     required this.bgCpuEveryN,
     required this.energySampleMs,
+    this.idleBaselineSeconds = 600,
     required this.campaign,
   });
 
@@ -150,6 +154,7 @@ class AdaptiveParams {
       thermalEveryN: (monitor?['thermal_every_n_iterations'] as num?)?.toInt() ?? 10,
       bgCpuEveryN: (monitor?['bg_cpu_every_n_iterations'] as num?)?.toInt() ?? 10,
       energySampleMs: (energy?['sample_interval_ms'] as num?)?.toInt() ?? 1000,
+      idleBaselineSeconds: (energy?['idle_baseline_seconds'] as num?)?.toInt() ?? 600,
       campaign: campaign,
     );
   }

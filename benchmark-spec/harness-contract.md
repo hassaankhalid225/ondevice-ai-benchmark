@@ -134,8 +134,13 @@ run:     for i in 0 ..< iterations_per_run:
 ### 7.4 Output
 - Schema 1.2 records (`schema_version: "1.2"`, `protocol_version: "1.0.0"`), JSONL.
 - File name: `<YYYYMMDD>_flutter_<model>_<controller>_<scenario>_s<NN>.jsonl`; calibration sweep:
-  `<YYYYMMDD>_flutter_<model>_<config_id>_calibration_s<NN>.jsonl`.
-- Raw path: `data/raw/phase2/<campaign>/<device_id>/` (ADR-0011).
+  `<YYYYMMDD>_flutter_<model>_<config_id>_calibration_s<NN>.jsonl`; idle-app energy baseline
+  (ADR-0014): `<YYYYMMDD>_flutter_<model>_<config_id>_idle_s<NN>.jsonl`.
+- Idle baseline (`--es mode idle`): the model is loaded in the given `config_id`, no inference runs,
+  and the battery is sampled for `energy.idle_baseline_seconds`. Records have `phase: idle`,
+  `controller: fixed`, `scenario: steady`.
+- Raw path: `data/raw/phase2/<campaign>/<device_id>/` (ADR-0011); dev runs (`protocol_version`
+  `1.0.0-dev`) go to `data/raw/phase2/dev/<device_id>/` and are never analysed with campaign data.
 
 ### 7.5 Adaptive-mode parity checklist (record in the EXP log)
 - [ ] Native pre-processing parity test passes (tensor tolerance + digests) on this device

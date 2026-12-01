@@ -56,11 +56,11 @@ phase2-assets:   ## protocol.json + knowledge base (priors from Phase 1 raw data
 
 phase2-campaign: ## best_static / oracle / int8 agreement from Phase 2 calibration runs → app asset
 	$(BENCH) validate data/raw/phase2
-	$(BENCH) campaign-config data/raw/phase2
+	$(BENCH) campaign-config data/raw/phase2/exp003
 
 phase2-analyze:  ## controller comparisons, drift + overhead metrics, paper-phase2 figures/tables
 	$(BENCH) validate data/raw/phase2
-	$(BENCH) phase2-analyze data/raw/phase2 --recovery-tolerance $(RECOVERY_TOL)
+	$(BENCH) phase2-analyze data/raw/phase2/exp003 --recovery-tolerance $(RECOVERY_TOL)
 
 phase1-macros:   ## Phase 1 headline numbers as LaTeX macros for the Phase 2 paper
 	$(BENCH) phase1-macros data/raw

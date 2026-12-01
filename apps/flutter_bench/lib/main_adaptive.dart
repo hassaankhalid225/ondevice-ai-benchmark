@@ -5,6 +5,7 @@
 //           --es mode run --es model efficientdet_lite0 --es controller adaptive --es scenario steady \
 //           --ei session 1 --ez autorun true [--ez energy true] [--ez dev true]
 //   calibration: --es mode calibration --es controller fixed --es config_id cpu4_fp32_native --es scenario calibration
+//   idle energy baseline (unplugged): --es mode idle --es controller fixed --es scenario steady --es config_id cpudef_fp32_dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

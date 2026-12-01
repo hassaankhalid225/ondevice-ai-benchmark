@@ -160,10 +160,44 @@ def energy_per_inference(df: pd.DataFrame) -> pd.DataFrame:
     NOT subtracted here (reported separately; ADR-0014)."""
     if "energy_mj" not in df.columns:
         return pd.DataFrame(columns=[*RUN_KEYS, "energy_per_inference_mj"])
-    e = df[(df["phase"] == "energy") & df["energy_mj"].notna()].groupby(RUN_KEYS)["energy_mj"].sum()
+    e = _unplugged(df[(df["phase"] == "energy") & df["energy_mj"].notna()]).groupby(RUN_KEYS)["energy_mj"].sum()
     n = _measure(df).groupby(RUN_KEYS).size()
     out = (e / n).dropna().rename("energy_per_inference_mj").reset_index()
     return out
+
+
+IDLE_KEYS = ["device_id", "model_id", "config_id", "session", "run_id"]
+
+
+def _unplugged(df: pd.DataFrame) -> pd.DataFrame:
+    """Drop energy samples taken while charging (ADR-0014: energy only unplugged). Runs are started
+    over USB and then unplugged, so their first samples can be charging."""
+    if "is_charging" not in df.columns:
+        return df
+    return df[df["is_charging"].ne(True)]
+
+
+def idle_baseline(df: pd.DataFrame) -> pd.DataFrame:
+    """Per idle-baseline run (``phase == 'idle'``, ADR-0014): mean power in mW = Σ energy_mj / Σ s.
+
+    Reported next to energy per inference; it is never subtracted inside the comparisons.
+    """
+    cols = [*IDLE_KEYS, "idle_power_mw", "idle_seconds", "n_samples"]
+    need = {"phase", "energy_mj", "energy_sample_interval_ms", *IDLE_KEYS}
+    if df.empty or not need.issubset(df.columns):
+        return pd.DataFrame(columns=cols)
+    idle = _unplugged(df[(df["phase"] == "idle") & df["energy_mj"].notna() & df["energy_sample_interval_ms"].notna()])
+    if idle.empty:
+        return pd.DataFrame(columns=cols)
+    g = idle.groupby(IDLE_KEYS)
+    out = pd.DataFrame({
+        "energy_mj": g["energy_mj"].sum(),
+        "idle_seconds": g["energy_sample_interval_ms"].sum() / 1000.0,
+        "n_samples": g.size(),
+    }).reset_index()
+    out = out[out["idle_seconds"] > 0]
+    out["idle_power_mw"] = out["energy_mj"] / out["idle_seconds"]
+    return out[cols]
 
 
 def session_values(df: pd.DataFrame, metric: str, *, window: str = "all") -> pd.DataFrame:

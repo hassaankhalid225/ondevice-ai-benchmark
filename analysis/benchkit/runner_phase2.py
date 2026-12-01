@@ -1,0 +1,277 @@
+"""Phase 2 (EXP-003) orchestration over ADB: install, launch, wait, pull, validate.
+
+Runs the adaptive-mode Flutter app (``lib/main_adaptive.dart``) once per cell, following
+``benchmark-spec/protocol-adaptive.yaml`` and ``experiments/EXP-003-adaptive.md``:
+
+* ``run`` mode: every controller × scenario cell of one session, in a seeded shuffled order
+  (``evaluation.order_seed_base + session``) with a cool-down between cells.
+* ``calibration`` mode: every requested ``config_id`` × calibration scenario.
+
+Energy runs and the idle baseline are NOT orchestrated: they need the USB cable unplugged and no
+wireless ADB (ADR-0014). Launch them by hand (EXP-003 §4), then use ``pull`` to collect the files.
+
+Raw data are append-only (CLAUDE.md rule 2): a pulled file never overwrites a file already in
+``data/raw``. Identical files are skipped; a different file with the same name is kept aside in
+``.conflicts/`` and reported.
+
+Dev runs (``--dev``) stamp ``protocol_version`` ``1.0.0-dev`` and go to ``data/raw/phase2/dev/``,
+so they can never be pooled with the campaign (CLAUDE.md rule 6).
+"""
+
+from __future__ import annotations
+
+import filecmp
+import queue
+import random
+import shutil
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import PHASE2_RAW_DIR, REPO_ROOT
+from .protocol import load_adaptive_protocol
+from .runner import FLUTTER_ACT, FLUTTER_PKG, find_adb, preflight_check, run_adb
+from .validate import is_phase2_name, load_validator, validate_file
+
+ADAPTIVE_APK = REPO_ROOT / "apps" / "flutter_bench" / "build" / "app" / "outputs" / "flutter-apk" / "app-release-adaptive.apk"
+DEVICE_RESULTS_DIR = f"/sdcard/Android/data/{FLUTTER_PKG}/files/results_phase2"
+ORDER_LOG_DIR = REPO_ROOT / "experiments" / "logs"
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One app launch."""
+
+    mode: str  # run | calibration
+    model: str
+    controller: str  # run: default|best_static|adaptive|oracle; calibration: fixed
+    scenario: str  # run: steady|drift_injected|...; calibration: calibration|background_load|thermal
+    config_id: str | None = None
+
+    @property
+    def label(self) -> str:
+        what = self.config_id if self.mode == "calibration" else self.controller
+        return f"{self.model}:{what}/{self.scenario}"
+
+
+@dataclass
+class PullReport:
+    new: list[Path] = field(default_factory=list)
+    identical: list[str] = field(default_factory=list)
+    conflicts: list[Path] = field(default_factory=list)
+
+
+def dest_dir(device_id: str, *, dev: bool, root: Path = PHASE2_RAW_DIR) -> Path:
+    """Campaign files go to ``phase2/exp003/<device>``; dev files to ``phase2/dev/<device>``."""
+    return root / ("dev" if dev else "exp003") / device_id
+
+
+def evaluation_cells(models: list[str], controllers: list[str], scenarios: list[str], session: int,
+                     seed_base: int) -> list[Cell]:
+    """All controller × scenario cells for one session, shuffled with ``seed_base + session``.
+
+    The protocol's extra clause "scenario blocks alternate first controller across sessions" is not
+    implemented: its meaning is ambiguous next to a full shuffle (author to confirm, EXP-003).
+    """
+    cells = [Cell("run", m, c, s) for m in models for c in controllers for s in scenarios]
+    random.Random(seed_base + session).shuffle(cells)
+    return cells
+
+
+def calibration_cells(models: list[str], config_ids: list[str], scenarios: list[str], session: int,
+                      seed_base: int) -> list[Cell]:
+    """config_id × calibration scenario cells (``steady`` is launched as scenario ``calibration``)."""
+    cells = [Cell("calibration", m, "fixed", "calibration" if s == "steady" else s, cid)
+             for m in models for cid in config_ids for s in scenarios]
+    random.Random(seed_base + session).shuffle(cells)
+    return cells
+
+
+def launch_args(cell: Cell, session: int, *, dev: bool) -> list[str]:
+    """``adb shell am start`` arguments for one cell (extras read by ``main_adaptive.dart``)."""
+    args = ["shell", "am", "start", "-W", "-n", FLUTTER_ACT,
+            "--es", "mode", cell.mode, "--es", "model", cell.model,
+            "--es", "controller", cell.controller, "--es", "scenario", cell.scenario,
+            "--ei", "session", str(session), "--ez", "autorun", "true"]
+    if cell.config_id:
+        args += ["--es", "config_id", cell.config_id]
+    if dev:
+        args += ["--ez", "dev", "true"]
+    return args
+
+
+def classify_log_line(line: str) -> str | None:
+    """Map one ``BENCH`` logcat line to an end state (``done``/``error``) or None."""
+    if "[DONE]" in line:
+        return "done"
+    if "[ERROR]" in line:
+        return "error"
+    return None
+
+
+def wait_for_end(serial: str | None, *, idle_timeout_s: float = 900.0, poll_s: float = 5.0) -> str:
+    """Stream ``BENCH`` logcat until the app logs [DONE]/[ERROR] (``done``/``error``), its process
+    disappears (``exited``), or no line arrives for ``idle_timeout_s`` (``timeout``).
+
+    The idle baseline in a run is long and silent, but it is never orchestrated (module docstring),
+    so a long silence here means a hang.
+    """
+    cmd = [find_adb()] + (["-s", serial] if serial else []) + ["logcat", "-s", "BENCH:I"]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                            encoding="utf-8", errors="replace")
+    lines: queue.Queue[str] = queue.Queue()
+
+    def _reader() -> None:
+        if proc.stdout is None:
+            return
+        try:
+            for ln in proc.stdout:
+                lines.put(ln)
+        except (OSError, ValueError):
+            return
+
+    threading.Thread(target=_reader, daemon=True).start()
+    last = time.time()
+    try:
+        while True:
+            try:
+                line = lines.get(timeout=poll_s)
+            except queue.Empty:
+                if not run_adb(["shell", "pidof", FLUTTER_PKG], device_serial=serial, check=False).stdout.strip():
+                    return "exited"
+                if time.time() - last > idle_timeout_s:
+                    return "timeout"
+                continue
+            print("   ", line.rstrip())
+            last = time.time()
+            state = classify_log_line(line)
+            if state:
+                return state
+    finally:
+        proc.kill()
+
+
+def place_pulled(staging: Path, dest: Path) -> PullReport:
+    """Move Phase 2 JSONL files from ``staging`` into ``dest`` without ever overwriting raw data."""
+    report = PullReport()
+    dest.mkdir(parents=True, exist_ok=True)
+    files = sorted(p for p in staging.rglob("*.jsonl") if is_phase2_name(p.name))
+    for f in files:
+        target = dest / f.name
+        if not target.exists():
+            shutil.move(str(f), target)
+            report.new.append(target)
+        elif filecmp.cmp(f, target, shallow=False):
+            report.identical.append(f.name)
+        else:
+            conflict_dir = dest / ".conflicts"
+            conflict_dir.mkdir(exist_ok=True)
+            kept = conflict_dir / f"{f.name}.{int(time.time())}"
+            shutil.move(str(f), kept)
+            report.conflicts.append(kept)
+    return report
+
+
+def pull(device_id: str, serial: str | None, *, dev: bool) -> PullReport:
+    """Pull ``results_phase2/`` from the device into the raw tree (append-only)."""
+    dest = dest_dir(device_id, dev=dev)
+    staging = dest.parent / f".staging_{device_id}"
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    try:
+        run_adb(["pull", f"{DEVICE_RESULTS_DIR}/.", str(staging.resolve())], device_serial=serial, check=False)
+        report = place_pulled(staging, dest)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    print(f"[PULL] {len(report.new)} new, {len(report.identical)} already present, "
+          f"{len(report.conflicts)} conflicts -> {dest}")
+    for c in report.conflicts:
+        print(f"[PULL][CONFLICT] same name, different content; kept aside: {c}")
+    return report
+
+
+def validate_paths(paths: list[Path]) -> int:
+    """Validate the given files; return the number of invalid ones."""
+    validator = load_validator()
+    bad = 0
+    for p in paths:
+        r = validate_file(p, validator)
+        print(f"[{'OK' if r.ok else 'FAIL'}] {p.name} ({r.n_records} records)")
+        if not r.ok:
+            bad += 1
+            for e in r.errors[:5]:
+                print(f"       {e}")
+    return bad
+
+
+def install_adaptive(serial: str | None) -> None:
+    if not ADAPTIVE_APK.is_file():
+        raise FileNotFoundError(f"{ADAPTIVE_APK} not found. Build it: flutter build apk --release -t lib/main_adaptive.dart, "
+                                "then copy app-release.apk to app-release-adaptive.apk (apps/flutter_bench/README.md).")
+    print(f"Installing {ADAPTIVE_APK.name} ...")
+    run_adb(["install", "-r", "-g", str(ADAPTIVE_APK.resolve())], device_serial=serial)
+
+
+def write_order_log(device_id: str, session: int, mode: str, cells: list[Cell], *, dev: bool) -> Path:
+    ORDER_LOG_DIR.mkdir(parents=True, exist_ok=True)
+    tag = "dev" if dev else "EXP-003"
+    path = ORDER_LOG_DIR / f"{tag}_{device_id}_{mode}_s{session:02d}_order.txt"
+    path.write_text("".join(f"{i + 1}\t{c.label}\n" for i, c in enumerate(cells)), encoding="utf-8")
+    return path
+
+
+def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[str], serial: str | None = None,
+                       controllers: list[str] | None = None, scenarios: list[str] | None = None,
+                       config_ids: list[str] | None = None, install: bool = False, dev: bool = False,
+                       cooldown_s: float | None = None, dry_run: bool = False) -> int:
+    """Run all cells of one session; return the number of failed or invalid cells."""
+    proto = load_adaptive_protocol()
+    ev = proto.get("evaluation", {})
+    seed_base = int(ev.get("order_seed_base", 20270101))
+    cooldown = float(ev.get("cooldown_seconds", 60) if cooldown_s is None else cooldown_s)
+    if mode == "run":
+        cells = evaluation_cells(models, controllers or list(ev["controllers"]), scenarios or list(ev["scenarios"]),
+                                 session, seed_base)
+    elif mode == "calibration":
+        if not config_ids:
+            raise ValueError("calibration needs --config-ids")
+        cal = proto.get("calibration", {})
+        cells = calibration_cells(models, config_ids, scenarios or list(cal["scenarios"]), session, seed_base)
+    else:
+        raise ValueError(f"unknown mode {mode!r}")
+
+    order_log = write_order_log(device_id, session, mode, cells, dev=dev)
+    print(f"Session {session} on {device_id}: {len(cells)} cells ({mode}{', DEV' if dev else ''}); order -> {order_log}")
+    for i, c in enumerate(cells, 1):
+        print(f"  {i:3d}. {c.label}")
+    if dry_run:
+        return 0
+
+    preflight_check(serial)
+    if install:
+        install_adaptive(serial)
+    failed = 0
+    new_files: list[Path] = []
+    for i, cell in enumerate(cells, 1):
+        print(f"\n[{i}/{len(cells)}] {cell.label}")
+        run_adb(["shell", "am", "force-stop", FLUTTER_PKG], device_serial=serial, check=False)
+        run_adb(["logcat", "-c"], device_serial=serial, check=False)
+        run_adb(launch_args(cell, session, dev=dev), device_serial=serial)
+        state = wait_for_end(serial)
+        if state != "done":
+            failed += 1
+            print(f"[WARN] {cell.label} ended with state={state}; note it in the EXP-003 log.")
+        rep = pull(device_id, serial, dev=dev)
+        new_files += rep.new
+        failed += len(rep.conflicts)
+        if i < len(cells) and cooldown > 0:
+            print(f"[COOL] {cooldown:.0f} s")
+            time.sleep(cooldown)
+    run_adb(["shell", "am", "force-stop", FLUTTER_PKG], device_serial=serial, check=False)
+    print("\n--- Validating new files ---")
+    bad = validate_paths(new_files)
+    print(f"Session {session}: {len(cells) - failed} of {len(cells)} cells ended cleanly; "
+          f"{len(new_files) - bad} of {len(new_files)} new files valid.")
+    return failed + bad

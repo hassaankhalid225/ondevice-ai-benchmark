@@ -131,12 +131,32 @@ def cmd_phase2_analyze(args: argparse.Namespace) -> int:
     drift = p2.drift_metrics(df, recovery_tolerance=args.recovery_tolerance)
     over = p2.overhead_metrics(df)
     for name, frame in (("summary", p2.summarize_phase2(df)), ("controller_comparisons", comps),
-                        ("drift_metrics", drift), ("overhead_metrics", over)):
+                        ("drift_metrics", drift), ("overhead_metrics", over),
+                        ("idle_baseline", p2.idle_baseline(df))):
         frame.to_csv(out / f"{name}.csv", index=False)
         print(f"Wrote {len(frame)} rows → {out / f'{name}.csv'}")
     for p in make_all_phase2(comps, drift, over, Path(args.figures), Path(args.tables)):
         print(f"Wrote {p}")
     return 0
+
+
+def cmd_phase2_run(args: argparse.Namespace) -> int:
+    from .runner_phase2 import run_phase2_session
+
+    n_bad = run_phase2_session(
+        args.device, args.session, mode=args.mode, models=args.models, serial=args.serial,
+        controllers=args.controllers, scenarios=args.scenarios, config_ids=args.config_ids,
+        install=args.install, dev=args.dev, cooldown_s=args.cooldown, dry_run=args.dry_run,
+    )
+    return 1 if n_bad else 0
+
+
+def cmd_phase2_pull(args: argparse.Namespace) -> int:
+    from .runner_phase2 import pull, validate_paths
+
+    rep = pull(args.device, args.serial, dev=args.dev)
+    bad = validate_paths(rep.new)
+    return 1 if (bad or rep.conflicts) else 0
 
 
 def _analysis_cfg() -> dict:
@@ -288,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
     kb.set_defaults(func=cmd_knowledge_base)
 
     cc = sub.add_parser("campaign-config", help="Phase 2: best_static / oracle / int8 agreement from calibration runs")
-    cc.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR))
+    cc.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR / "exp003"))
     cc.add_argument("--out", default=str(PHASE2_PROCESSED_DIR / "campaign.json"))
     cc.add_argument("--app-copy", default=str(APP_ASSETS_DIR / "adaptive" / "campaign.json"))
     cc.set_defaults(func=cmd_campaign_config)
@@ -301,13 +321,34 @@ def build_parser() -> argparse.ArgumentParser:
     pm.set_defaults(func=cmd_phase1_macros)
 
     pa = sub.add_parser("phase2-analyze", help="Phase 2: controller comparisons, drift and overhead metrics, figures")
-    pa.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR))
+    pa.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR / "exp003"))
     pa.add_argument("--out-dir", default=str(PHASE2_PROCESSED_DIR))
     pa.add_argument("--figures", default=str(PHASE2_FIGURES_DIR))
     pa.add_argument("--tables", default=str(PHASE2_TABLES_DIR))
     pa.add_argument("--recovery-tolerance", type=float, required=True,
                     help="pre-registered tolerance (fraction) for recovery vs oracle, H-A2 (TBD by author)")
     pa.set_defaults(func=cmd_phase2_analyze)
+
+    pr = sub.add_parser("phase2-run", help="Phase 2: orchestrate one EXP-003 session over ADB (latency runs, plugged in)")
+    pr.add_argument("--device", "-d", required=True, help="registered device_id (docs/04-device-matrix.md)")
+    pr.add_argument("--session", "-k", type=int, required=True)
+    pr.add_argument("--mode", choices=["run", "calibration"], default="run")
+    pr.add_argument("--models", nargs="+", required=True, help="model ids, e.g. efficientdet_lite0")
+    pr.add_argument("--controllers", nargs="+", default=None, help="default: evaluation.controllers")
+    pr.add_argument("--scenarios", nargs="+", default=None, help="default: evaluation (run) or calibration scenarios")
+    pr.add_argument("--config-ids", nargs="+", default=None, help="calibration: config ids to sweep")
+    pr.add_argument("--serial", "-s", default=None)
+    pr.add_argument("--install", action="store_true", help="install app-release-adaptive.apk first")
+    pr.add_argument("--dev", action="store_true", help="dev run (1.0.0-dev, TBDs allowed); files go to data/raw/phase2/dev/")
+    pr.add_argument("--cooldown", type=float, default=None, help="seconds between cells (default: protocol)")
+    pr.add_argument("--dry-run", action="store_true", help="print and log the cell order only")
+    pr.set_defaults(func=cmd_phase2_run)
+
+    pp = sub.add_parser("phase2-pull", help="Phase 2: pull results_phase2/ (e.g. after manual energy/idle runs), append-only")
+    pp.add_argument("--device", "-d", required=True)
+    pp.add_argument("--serial", "-s", default=None)
+    pp.add_argument("--dev", action="store_true")
+    pp.set_defaults(func=cmd_phase2_pull)
 
     return p
 

@@ -47,11 +47,25 @@ make phase2-campaign
 adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode run --es model efficientdet_lite0 `
   --es controller adaptive --es scenario drift_injected --ei session 1 --ez autorun true
 ```
-TODO(author): extend `benchkit run` with a `--phase2` orchestration loop (install, launch, wait, pull, validate) before the campaign.
+Orchestrated alternative (plugged in, latency runs only). It runs all cells of a session in the seeded order, with a cool-down between cells. It then pulls the files append-only and validates them. The order is saved to `experiments/logs/`.
+```powershell
+python -m benchkit phase2-run --device <device_id> --session 1 --models efficientdet_lite0 --dry-run   # print/log the order
+python -m benchkit phase2-run --device <device_id> --session 1 --models efficientdet_lite0 --install
+python -m benchkit phase2-run --device <device_id> --session 1 --mode calibration --models efficientdet_lite0 --config-ids cpu4_fp32_dart gpu_fp32_native
+```
+`--dev` runs (TBDs allowed, `1.0.0-dev`) land in `data/raw/phase2/dev/`, never in `exp003/`.
+TODO(author): the protocol's order clause "scenario blocks alternate first controller across sessions" is ambiguous next to a full shuffle. The orchestrator does the full seeded shuffle only. Confirm or change this before the campaign.
 
 ## 4. Energy runs (ADR-0014)
 - Battery 50–90 %, airplane mode, brightness 50 %, **USB disconnected**, no wireless ADB.
-- For each device × model × controller (steady): `--ez energy true`, run length per `energy.run_seconds`. Also run an idle-app baseline of the same length. TODO: the idle mode is not yet implemented in the app.
+- For each device × model × controller (steady): `--ez energy true`, run length per `energy.run_seconds`. Also run an idle-app baseline of the same length:
+  ```powershell
+  adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode idle --es controller fixed --es scenario steady `
+    --es model efficientdet_lite0 --es config_id cpudef_fp32_dart --ei session 1 --ez autorun true
+  ```
+  Then unplug, wait `energy.idle_baseline_seconds` (+ margin), reconnect, and run `python -m benchkit phase2-pull --device <device_id>`. `phase2-analyze` writes `idle_baseline.csv` (mean idle power, mW).
+  TODO(author): ADR-0014 says "energy per inference above idle", but `energy_per_inference` does not subtract the idle baseline yet; both are reported separately. Decide which idle run is subtracted (same device × model × session?) before the campaign.
+  Note: the launch above still uses USB. Start the run, then unplug. The first seconds before unplugging are sampled while charging (`is_charging: true`), so exclude them in the analysis.
 - Optional cross-check: `python scripts/adb/energy.py start` before unplugging; after reconnecting, run `python scripts/adb/energy.py stop`, then `python scripts/adb/energy.py pull --out data/raw/phase2/exp003/<device_id>/energy_sidecar/<YYYYMMDD>_<model>_<controller>_s<NN>.csv`.
 
 ## 5. After each day
