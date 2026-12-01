@@ -1,5 +1,8 @@
 # camara2026uncertainty: Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap
 
+> **Superseded (2026-12-02)** by [`camara2026-uncertainty-interaction.md`](camara2026-uncertainty-interaction.md), which covers the
+> abstract, the full UNISON seminar report and the MODELS 2022 paper. The full TAAS text is still unread (embargoed).
+
 - **Citation key:** `camara2026uncertainty` (in `literature/references.bib`; DOI verified ✔ via Crossref; full text ✘ not accessed)
 - **Link / DOI:** https://doi.org/10.1145/3846384 · accepted manuscript (embargoed): https://eprints.whiterose.ac.uk/id/eprint/247406/
 - **Read on:** not yet read (abstract only, 2026-11-22) · **Relevance:** ★★★

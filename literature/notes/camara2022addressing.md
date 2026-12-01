@@ -2,7 +2,7 @@
 
 - **Citation key:** `camara2022addressing` (in `literature/references.bib`, verified ✔)
 - **Link / DOI:** https://doi.org/10.1145/3550355.3552438 · open accepted version: https://eprints.whiterose.ac.uk/id/eprint/189617/1/UIP_MODELS22_CRC.pdf
-- **Read on:** 2026-11-22 (full text read by a research agent; the author must re-read it) · **Relevance:** ★★★
+- **Read on:** 2026-11-22 (by a research agent) and 2026-12-02 (full accepted version, used for `camara2026-uncertainty-interaction.md`); the author must still re-read it · **Relevance:** ★★★
 
 ## One-sentence summary
 A position paper (MODELS 2022). It argues that uncertainty sources in self-adaptive systems

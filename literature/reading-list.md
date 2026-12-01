@@ -58,9 +58,11 @@ Relevance notes come from title and venue; confirm against the abstract before c
 ### Must read (recommended by the co-author)
 | Key | Paper (short) | Theme | Rel. | Status |
 |---|---|---|---|---|
-| camara2026uncertainty | Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap (ACM TAAS, in press 2026) | uncertainty interaction, SAS | ★★★ | **to-read** (full text not openly accessible: ask the co-author for the accepted manuscript; the co-author is one of its authors) |
+| camara2026uncertainty | Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap (ACM TAAS, in press 2026) | uncertainty interaction, SAS | ★★★ | **abstract only** (full text embargoed on White Rose; ask the co-author for the accepted manuscript). Its open sources were read in full 2026-12-02: see `notes/camara2026-uncertainty-interaction.md` |
 | li2024generative | Generative AI for Self-Adaptive Systems: State of the Art and Research Roadmap (ACM TAAS 19(3), 2024) | SAS roadmap | ★★ | **to-read** (open on arXiv: 2512.04680) |
-| camara2022addressing | Addressing the Uncertainty Interaction Problem (MODELS 2022), open-access precursor of the roadmap | uncertainty interaction | ★★★ | skimmed (full text read by a research agent; author to re-read; note in `notes/camara2022addressing.md`) |
+| camara2022addressing | Addressing the Uncertainty Interaction Problem (MODELS 2022), open-access precursor of the roadmap | uncertainty interaction | ★★★ | read (full accepted version, 2026-12-02; author to re-read; note in `notes/camara2022addressing.md`) |
+| camara2026unison | UNISON: Uncertainty Interaction in Software-intensive Systems (NII Shonan Meeting Report No. 232, 2026), the seminar the roadmap reports on | uncertainty interaction | ★★★ | read (full text, 2026-12-02; note in `notes/camara2026-uncertainty-interaction.md`) |
+| — (not in bib) | Cámara et al., The uncertainty interaction problem in self-adaptive systems (SoSyM 21(4), 2022, DOI 10.1007/s10270-022-01037-6, Crossref-checked) | uncertainty interaction | ★★ | to-read (not read; add to bib only after reading) |
 
 ### Candidate related work
 | Key | Paper (short) | Theme | Rel. | Status |
