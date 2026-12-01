@@ -23,13 +23,13 @@ declared one.
 This paper turns the benchmark into a self-adaptive approach~\cite{kephart2003vision,weyns2020introduction}.
 It makes two contributions to the self-adaptive systems view of mobile inference.
 First, \emph{whole-pipeline adaptation}: existing adaptive inference work selects models, processors or
-configurations~\cite{taylor2018adaptive} \todo{add Band / LiteReconfig / NestDNN after TODO-verify is cleared},
+configurations~\cite{taylor2018adaptive} \todo{add Band / LiteReconfig / NestDNN after reading them (BibTeX verified)},
 whereas in cross-platform apps the decisive choice can lie outside the model, for example whether
 pre-processing runs in Dart or natively.
 Second, \emph{dependency drift as runtime uncertainty}: the runtime a user's device executes can differ
 from what developers declared, so the app should observe what it actually runs and detect performance
 change online. We frame these sources and their interactions with the uncertainty-interaction
-vocabulary of C\'amara et al.~\cite{camara2026uncertainty}. \todo{Refine after reading the full roadmap.}
+vocabulary of C\'amara et al.~\cite{camara2026uncertainty,camara2026unison}. \todo{Refine after reading the full roadmap (embargoed).}
 
 We answer three research questions:
 \begin{description}
