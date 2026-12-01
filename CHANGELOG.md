@@ -3,6 +3,27 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-02: Uncertainty-interaction reading, plan correction, EXP-003 orchestration
+
+### Added
+- `literature/notes/camara2026-uncertainty-interaction.md`. The TAAS roadmap's full text is embargoed, so only its abstract was read. The UNISON seminar report (NII Shonan No. 232) and MODELS 2022 were read in full. Every point is tagged with its source.
+- `camara2026unison` in `references.bib`.
+- `benchkit phase2-run`: one EXP-003 session over ADB, with the seeded order, cool-down, append-only pull and validation. `--dev` runs are kept in `data/raw/phase2/dev/`.
+- `benchkit phase2-pull`: collects files after manual unplugged runs.
+- App `--es mode idle`: the idle-app energy baseline (ADR-0014). The validator accepts `*_idle_sNN.jsonl`, and `phase2-analyze` writes `idle_baseline.csv`.
+
+### Changed
+- `docs/phase2/refined-plan.md` and the email version:
+  - Phase 1 numbers now match the ADR-0015 audit: GPU kernel equivalence in 5 of 8 configs (was "0.99–1.00" for all), decode 4.2–11.5× (was "up to 10.5×"), and the CPU 2× swing is on one phone.
+  - The uncertainty section is filled in.
+  - The title, RQ-A3/RQ-A4, the single-source controller and the factorial pairs are marked as proposals.
+- `paper-phase2` background: an uncertainty-interaction paragraph (relevant interaction, envelope).
+- Campaign analysis (`make phase2-campaign`, `make phase2-analyze`) reads `data/raw/phase2/exp003/`.
+
+### Fixed
+- `references.bib`: `TODO-verify` cleared on 6 entries (OpenAlex and Springer).
+- Energy analysis drops samples taken while charging (ADR-0014: unplugged only).
+
 ## 2026-11-22: Phase 2 set-up (self-adaptive extension), Phase 1 frozen
 
 ### Decisions

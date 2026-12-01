@@ -3,7 +3,7 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-11-22 · **Current phase:** Phase 2 (self-adaptive extension). Set-up is complete (P2-M0, plus drafts for P2-M1–M3); next is the author's review and the plan to the co-author · **Protocols:** v0.3.0 (Phase 1, frozen) · v1.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 17 TBDs) · **Branch:** `phase2-adaptive` (not pushed)
+**Last updated:** 2026-12-02 · **Current phase:** Phase 2 (self-adaptive extension). Set-up is complete (P2-M0, plus drafts for P2-M1–M3); the refined plan is corrected and filled, due to the co-author by **2026-12-04** · **Protocols:** v0.3.0 (Phase 1, frozen) · v1.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 17 TBDs) · **Branch:** `phase2-adaptive` (pushed up to `6f94272`; later commits local)
 
 ## Current focus
 Phase 1 is frozen at tag `phase1-final` (= `v0.3.0-multidevice`, `afaa30a`). The checksums of 604 frozen files are in
@@ -15,17 +15,19 @@ journal paper (JSS / IST; TAAS if strong). The spec, app code, analysis pipeline
 exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
-1. [ ] **Author:** read Cámara et al. (TAAS 2026). Ask the co-author for the accepted manuscript; he is one of its authors. Then fill the `[TO FILL AFTER READING]` slots in `docs/phase2/refined-plan.md` and `refined-plan-email.txt`, and in `literature/notes/camara2026uncertainty.md`.
-2. [ ] **Author:** send the refined plan to the co-author by **~2026-12-05** (P2-M1).
+1. [ ] **Author:** read the corrected and filled plan (`docs/phase2/refined-plan.md`, `refined-plan-email.txt`, 2026-12-02). Accept or change the **proposals** in it: the new title, RQ-A3 (relevant interaction) / RQ-A4 (overhead), the single-source controller and the factorial pairs. Then send it to the co-author by **2026-12-04**. In the email, ask for the accepted TAAS manuscript (embargoed on White Rose).
+2. [ ] **Author:** provide `AGENT_PROMPT_self_adaptive_extension.md` (with its section 5: U1–U5, RQ-A1..A4, analyze-step order, controllers, factorial scenarios, new schema fields). It is not in the repo. The status audit (`docs/phase2/status-audit.md`) and the section 5 items wait for it. When the RQs change, write an ADR and update `docs/01-research-questions.md` and `protocol-adaptive.yaml` (still a draft).
 3. [ ] **Device check (needs a phone):**
-   - install `app-release-adaptive.apk` (`apps/flutter_bench/README.md` → Adaptive mode);
-   - run a `dev=true` calibration run of `cpu1`, `cpu2` and `cpu4`, and check `runtime_fingerprint.threads_observed`;
+   - install `app-release-adaptive.apk` (`apps/flutter_bench/README.md` → Adaptive mode). The APK from 2026-11-22 predates idle mode; rebuild it for energy work;
+   - run a `dev=true` calibration run of `cpu1`, `cpu2` and `cpu4`, and check `runtime_fingerprint.threads_observed`. Use `python -m benchkit phase2-run --dev --mode calibration ...`; files go to `data/raw/phase2/dev/`;
    - run `flutter test integration_test/native_preprocess_parity_test.dart`;
    - build with `LITERT_OVERRIDE` and check that it loads.
 
    These decide the ADR-0012 and ADR-0013 preconditions.
-4. [ ] Fix all TBDs (`docs/01-research-questions.md`, `protocol-adaptive.yaml`) in a dated pre-registration ADR, set `status: frozen`, then run `make phase2-assets` and rebuild the APK (P2-M2).
-5. [ ] Extend `benchkit run` with Phase 2 orchestration (install, launch extras, pull `results_phase2/`, validate) and add an idle-baseline mode for energy runs (`experiments/EXP-003-adaptive.md` TODOs).
+4. [ ] Fix all TBDs (`docs/01-research-questions.md`, `protocol-adaptive.yaml`) in a dated pre-registration ADR, set `status: frozen`, then run `make phase2-assets` and rebuild the APK (P2-M2). Two runbook decisions are needed too (`experiments/EXP-003-adaptive.md` TODOs):
+   - the order clause;
+   - which idle run is subtracted for "energy above idle".
+5. [x] `benchkit phase2-run` / `phase2-pull` orchestration and the app's idle-baseline mode (2026-12-02).
 6. [ ] Register mid and high tier devices (`scripts/adb/register_device.py`, `scripts/adb/energy.py probe`) (P2-M4).
 
 ## Collaboration log
@@ -42,6 +44,10 @@ exist. **No Phase 2 data exists yet.**
   - Timeline: Dec 2026 adaptation loop and drift detection; Jan 2027 devices and experiments; Feb 2027 analysis and writing; Mar 2027 full draft.
   - Plan sent: working title "Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps: Adapting the Whole Pipeline under Dependency-Induced Uncertainty"; RQ-A1..A3; MAPE-K approach; baselines default / best-static / oracle; scenarios steady / drift / background load / thermal.
 - **2026-11-22 · Note.** Verification showed that the co-author (and Kenji Tei) are among the 25 authors of the Cámara et al. roadmap (DOI 10.1145/3846384).
+- **2026-12-02 · Refined plan drafted; due to Prof. Li by 4 Dec 2026.**
+  - Phase 1 numbers corrected (ADR-0015).
+  - Uncertainty framing filled from the UNISON seminar report and MODELS 2022. The TAAS full text is embargoed and was not read.
+  - Title, RQ-A3/A4, the single-source controller and the factorial pairs are proposals for the author.
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist
@@ -60,7 +66,7 @@ exist. **No Phase 2 data exists yet.**
 |---|---|
 | 00-abstract | structure only (AI-draft) |
 | 01-introduction | AI-draft from Phase 1 macros and the design; author rewrite needed |
-| 02-background | AI-draft; NestDNN, Band, LiteReconfig, Esfahani and Mahdavi-Hezavehi wait for TODO-verify |
+| 02-background | AI-draft; uncertainty-interaction paragraph added 2026-12-02 (TAAS cited for its abstract only). NestDNN, Band, LiteReconfig and Raemaekers are verified in the BibTeX but still unread |
 | 03-phase1 | AI-draft; numbers via generated macros only |
 | 04-approach | AI-draft from ADR-0012/0013; parameters `\todo` |
 | 05-evaluation | AI-draft from the protocol; TBDs `\todo` |
