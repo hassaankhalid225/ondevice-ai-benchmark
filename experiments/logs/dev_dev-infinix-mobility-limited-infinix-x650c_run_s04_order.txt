@@ -1,0 +1,2 @@
+1	efficientdet_lite0:adaptive/steady
+2	efficientdet_lite0:adaptive/thermal

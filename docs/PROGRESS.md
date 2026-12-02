@@ -15,10 +15,17 @@ journal paper (JSS / IST; TAAS if strong). The spec, app code, analysis pipeline
 exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
-0. [ ] **Author, urgent (before any arXiv upload or submission of the Phase 1 paper):** read ADR-0016 (proposed). The three
-   benchmark models are untrained Keras stubs; "EfficientDet-L0" and "MobileBERT-QA" are not those architectures, and the
-   inputs are synthetic images. The Phase 1 paper does not disclose this. Choose: disclose and rename, re-run with the
-   official pretrained models, or drop detection/QA. Also decide on the Android 9 thermal-status constant (EXP-003 §9 item 8).
+0. [ ] **Author, urgent (before any arXiv upload or submission of the Phase 1 paper):** the three benchmark models are
+   untrained Keras stubs; "EfficientDet-L0" and "MobileBERT-QA" are not those architectures, and the inputs are
+   synthetic (ADR-0016, accepted under delegation). The disclosure is written on `phase1-corrections` (`d3c92de`:
+   Workload Graphs subsection, relabelled table, scoped digest/thermal claims, abstract 199 words). Read it, compile it
+   (no LaTeX on this PC), then tag `v0.3.1-multidevice`. **Do not use `paper_submission_bundle.zip`** (built before the fix).
+0b. [ ] **Phase 2 models:** official candidates found and hash-checked (`docs/phase2/model-candidates.md`). Decide detection
+   precision (Kaggle int8-with-NMS only, or MediaPipe pair + own NMS) and whether QA stays in EXP-003; then register new
+   ids, add the uint8 detector path, fetch 50 COCO val2017 images with licences, and re-run parity.
+0c. [ ] **Phone:** the Hot 8 has a PIN lock; unlock it and rerun the ADR-0017 check
+   (`python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 4 --models efficientdet_lite0 --controllers adaptive --scenarios steady thermal --install --dev --cooldown 30`, APK `217a00cf…`).
+   Expect: no fingerprint alarm, few switches, `battery_temp_c` filled. "Stay awake on USB" is now on (`svc power stayon usb`; undo with `svc power stayon false`).
 1. [ ] **Author:** read the corrected and filled plan (`docs/phase2/refined-plan.md`, `refined-plan-email.txt`, 2026-12-02). Accept or change the **proposals** in it: the new title, RQ-A3 (relevant interaction) / RQ-A4 (overhead), the single-source controller and the factorial pairs. Then send it to the co-author by **2026-12-04**. In the email, ask for the accepted TAAS manuscript (embargoed on White Rose).
 2. [ ] **Author:** provide `AGENT_PROMPT_self_adaptive_extension.md` (with its section 5: U1–U5, RQ-A1..A4, analyze-step order, controllers, factorial scenarios, new schema fields). It is not in the repo. The status audit (`docs/phase2/status-audit.md`) and the section 5 items wait for it. When the RQs change, write an ADR and update `docs/01-research-questions.md` and `protocol-adaptive.yaml` (still a draft).
 3. [ ] **Device check (needs a phone):**

@@ -206,6 +206,31 @@ def validate_paths(paths: list[Path]) -> int:
     return bad
 
 
+def screen_state(power_dump: str, window_dump: str) -> tuple[bool, bool]:
+    """(awake, locked) from ``dumpsys power`` and ``dumpsys window`` output."""
+    awake = "mWakefulness=Awake" in power_dump
+    locked = "isStatusBarKeyguard=true" in window_dump or "mShowingLockscreen=true" in window_dump
+    return awake, locked
+
+
+def ensure_awake_unlocked(serial: str | None) -> None:
+    """Wake the screen and fail fast if the lock screen is up.
+
+    Dev test 2026-12-02: with the screen off and a PIN lock, the activity never resumed and a cell
+    waited silently. The harness cannot enter a PIN, so the operator must unlock (and should enable
+    "stay awake while charging", ``adb shell svc power stayon usb``).
+    """
+    run_adb(["shell", "input", "keyevent", "KEYCODE_WAKEUP"], device_serial=serial, check=False)
+    run_adb(["shell", "wm", "dismiss-keyguard"], device_serial=serial, check=False)
+    time.sleep(1)
+    power = run_adb(["shell", "dumpsys", "power"], device_serial=serial, check=False).stdout
+    window = run_adb(["shell", "dumpsys", "window"], device_serial=serial, check=False).stdout
+    awake, locked = screen_state(power, window)
+    if not awake or locked:
+        raise RuntimeError("Phone screen is off or locked. Unlock it, keep it awake on USB "
+                           "(adb shell svc power stayon usb), then rerun the session.")
+
+
 def install_adaptive(serial: str | None) -> None:
     if not ADAPTIVE_APK.is_file():
         raise FileNotFoundError(f"{ADAPTIVE_APK} not found. Build it: flutter build apk --release -t lib/main_adaptive.dart, "
@@ -256,6 +281,7 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
     new_files: list[Path] = []
     for i, cell in enumerate(cells, 1):
         print(f"\n[{i}/{len(cells)}] {cell.label}")
+        ensure_awake_unlocked(serial)
         run_adb(["shell", "am", "force-stop", FLUTTER_PKG], device_serial=serial, check=False)
         run_adb(["logcat", "-c"], device_serial=serial, check=False)
         run_adb(launch_args(cell, session, dev=dev), device_serial=serial)

@@ -3,6 +3,21 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-02 (evening): Acting on the dev-test findings (delegated by the author)
+
+### Paper
+- Phase 1 (branch `phase1-corrections`, `d3c92de`): disclosed the untrained stand-in workloads, the synthetic inputs (not SQuAD) and the missing Hot 8 thermal status. Numbers are unchanged (ADR-0016, ADR-0015 addendum).
+
+### Changed
+- Adaptive app (ADR-0017):
+  - the fingerprint is checked against the observed bundled library (version and SHA-256);
+  - the selector applies a prior level correction, and its first plan waits `min_dwell`;
+  - a `battery_temp_c` covariate (schema 1.2, optional) and a preheat detail are recorded.
+- `phase2-run` wakes the screen and stops with a clear error when the phone is locked.
+
+### Added
+- `docs/phase2/model-candidates.md`: official EfficientDet-Lite0 and MobileBERT files with URLs and SHA-256, checked with the TF interpreter, plus the open decisions.
+
 ## 2026-12-02 (later): First on-device dev test of the adaptive app
 
 ### Data

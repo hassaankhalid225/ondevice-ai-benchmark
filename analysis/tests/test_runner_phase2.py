@@ -117,3 +117,9 @@ def test_idle_baseline_ignores_run_energy_and_empty_input():
     df = pd.DataFrame([_idle_rec(0, phase="energy")])
     assert p2.idle_baseline(df).empty
     assert p2.idle_baseline(pd.DataFrame()).empty
+
+
+def test_screen_state_detects_locked_and_asleep():
+    assert rp.screen_state("  mWakefulness=Awake\n", "isStatusBarKeyguard=false") == (True, False)
+    assert rp.screen_state("  mWakefulness=Asleep\n", "isStatusBarKeyguard=true") == (False, True)
+    assert rp.screen_state("  mWakefulness=Awake\n", "    isStatusBarKeyguard=true") == (True, True)
