@@ -59,7 +59,13 @@ class _Built {
   final int? effectiveThreads;
   final double loadMs;
   final RuntimeFingerprint fingerprint;
-  const _Built(this.interpreter, this.config, this.effectiveThreads, this.loadMs, this.fingerprint);
+
+  /// Process thread count before this interpreter was created; -1 once `threads_observed` has been
+  /// re-measured after the first invoke (XNNPACK creates its pool lazily, so counting around
+  /// creation alone always gives 1).
+  final int threadsBefore;
+  const _Built(this.interpreter, this.config, this.effectiveThreads, this.loadMs, this.fingerprint,
+      {this.threadsBefore = -1});
 }
 
 class AdaptiveRunner {
@@ -288,6 +294,13 @@ class AdaptiveRunner {
         lo
           ..reset()
           ..start();
+        // threads_observed: re-count once after the first invoke of each CPU build (pool now exists)
+        if (built.threadsBefore >= 0) {
+          final now = ProcProbe.threadCount();
+          final f0 = built.fingerprint;
+          built = _Built(built.interpreter, built.config, built.effectiveThreads, built.loadMs,
+              now < 0 ? f0 : f0.withThreads(configured: f0.threadsConfigured, observed: now - built.threadsBefore + 1, cpuWall: f0.cpuWallRatio));
+        }
         if (i % params.pssEveryN == 0) pss = await SystemMetrics.getPssMb();
         if (i % params.thermalEveryN == 0) thermal = await SystemMetrics.getThermalStatus();
         if (i % params.bgCpuEveryN == 0) bgCpu = await PlatformBridge.otherProcessCpuPct();
@@ -505,6 +518,7 @@ class AdaptiveRunner {
       effective,
       sw.elapsedMicroseconds / 1000.0,
       libFp.withThreads(configured: c.delegate == 'cpu' ? c.threads : null, observed: observed),
+      threadsBefore: c.delegate == 'cpu' ? threadsBefore : -1,
     );
   }
 
