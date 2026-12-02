@@ -18,7 +18,7 @@ device is in hand. Run `python scripts/adb/energy.py probe` and record the resul
 
 | device_id (as in records) | Tier | Model | SoC | RAM | OS / API | Owner / source / dates | Energy probe | Status |
 |---|---|---|---|---|---|---|---|---|
-| `dev-infinix-mobility-limited-infinix-x650c` | entry | Infinix Hot 8 | Helio P22 (MT6765) | 3.7 GB | Android 9 (API 28) | Hassaan Khalid | TODO | Phase 1 device, reuse |
+| `dev-infinix-mobility-limited-infinix-x650c` | entry | Infinix Hot 8 | Helio P22 (MT6765) | 3.7 GB | Android 9 (API 28) | Hassaan Khalid | probe 2026-12-02 (charging, 60 s): `current_now` updates ~1.27 s, step 300 µA; `voltage_now`, `charge_counter` static; no thermal status below API 29 | Phase 1 device, reuse |
 | `dev-infinix-x6515` | entry | Infinix Smart 7 | Helio A22 (MT6761) | 3.73 GB | Android 12 (API 31) | Hassaan Khalid | smoke test 2026-11-22: sysfs current/voltage update ~0.21 s; charge_counter static over 30 s | Phase 1 device, reuse |
 | TODO | mid | TODO | TODO | TODO | TODO | TODO | TODO | planned |
 | TODO | mid | TODO | TODO | TODO | TODO | TODO | TODO | planned |

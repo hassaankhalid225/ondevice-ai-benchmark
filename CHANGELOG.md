@@ -3,6 +3,18 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-02 (later): First on-device dev test of the adaptive app
+
+### Data
+- 9 dev cells on the Infinix Hot 8 (`data/raw/phase2/dev/`, `1.0.0-dev`, never analysed with campaign data) and a fuel-gauge probe (`experiments/devices/`).
+
+### Fixed
+- `threads_observed` was always 1, because threads were counted before XNNPACK created its pool. It is now re-counted after the first invoke of each CPU build.
+
+### Decisions
+- ADR-0016 (proposed): the benchmark model files are untrained architecture stubs, and the detection and QA stubs are not EfficientDet-Lite0 or MobileBERT. This is undisclosed in the Phase 1 paper. The author must decide before any submission.
+- EXP-003 §9 lists four more open decisions found on the device: the fingerprint expectation, the Page-Hinkley defaults, prior bias in the selector, and missing background-CPU and thermal signals on Android 9.
+
 ## 2026-12-02: Uncertainty-interaction reading, plan correction, EXP-003 orchestration
 
 ### Added

@@ -15,11 +15,15 @@ journal paper (JSS / IST; TAAS if strong). The spec, app code, analysis pipeline
 exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
+0. [ ] **Author, urgent (before any arXiv upload or submission of the Phase 1 paper):** read ADR-0016 (proposed). The three
+   benchmark models are untrained Keras stubs; "EfficientDet-L0" and "MobileBERT-QA" are not those architectures, and the
+   inputs are synthetic images. The Phase 1 paper does not disclose this. Choose: disclose and rename, re-run with the
+   official pretrained models, or drop detection/QA. Also decide on the Android 9 thermal-status constant (EXP-003 §9 item 8).
 1. [ ] **Author:** read the corrected and filled plan (`docs/phase2/refined-plan.md`, `refined-plan-email.txt`, 2026-12-02). Accept or change the **proposals** in it: the new title, RQ-A3 (relevant interaction) / RQ-A4 (overhead), the single-source controller and the factorial pairs. Then send it to the co-author by **2026-12-04**. In the email, ask for the accepted TAAS manuscript (embargoed on White Rose).
 2. [ ] **Author:** provide `AGENT_PROMPT_self_adaptive_extension.md` (with its section 5: U1–U5, RQ-A1..A4, analyze-step order, controllers, factorial scenarios, new schema fields). It is not in the repo. The status audit (`docs/phase2/status-audit.md`) and the section 5 items wait for it. When the RQs change, write an ADR and update `docs/01-research-questions.md` and `protocol-adaptive.yaml` (still a draft).
 3. [ ] **Device check (needs a phone):**
-   - install `app-release-adaptive.apk` (`apps/flutter_bench/README.md` → Adaptive mode). The APK from 2026-11-22 predates idle mode; rebuild it for energy work;
-   - run a `dev=true` calibration run of `cpu1`, `cpu2` and `cpu4`, and check `runtime_fingerprint.threads_observed`. Use `python -m benchkit phase2-run --dev --mode calibration ...`; files go to `data/raw/phase2/dev/`;
+   - [x] 2026-12-02 on the Hot 8: APK rebuilt (idle mode + threads fix), 9 dev cells ran cleanly, energy probe done. Findings and four open decisions are in `experiments/EXP-003-adaptive.md` §9 (fingerprint expectation, Page-Hinkley false alarms, selector walking through arms, no `bg_cpu` / thermal status on Android 9);
+   - [ ] cpu2 calibration and the Smart 7 (Android 12, where thermal status exists) are still to run;
    - run `flutter test integration_test/native_preprocess_parity_test.dart`;
    - build with `LITERT_OVERRIDE` and check that it loads.
 

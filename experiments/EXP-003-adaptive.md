@@ -78,6 +78,10 @@ TODO(author): the protocol's order clause "scenario blocks alternate first contr
 |---|---|---|---|---|---|---|
 | TODO | | | | | | |
 
+Dev values (not campaign data), `dev-infinix-mobility-limited-infinix-x650c`, 2026-12-02: APK `44fc955b…` (threads fix),
+fingerprint `2.20.0-dev0+selfbuilt`, lib `246a3e0f…`, threads_observed cpu1 → 2, cpu4 → 7 (cpu2 not run), parity test not
+run. Dev smoke-test findings: §9 at the end of this file.
+
 ## 7. Session accounting
 | Device | Session | Order (seed) | Files | Records | Excluded | Notes |
 |---|---|---|---|---|---|---|
@@ -94,3 +98,43 @@ TODO(author): the protocol's order clause "scenario blocks alternate first contr
 - `data/processed/phase2/{summary,controller_comparisons,drift_metrics,overhead_metrics}.csv`
 - `paper-phase2/figures/rqa1-*.pdf`
 - `paper-phase2/tables/rqa{1,2,3}-*.tex`
+
+## 9. Dev smoke test 2026-12-02 (`--dev`, `1.0.0-dev`; not campaign data)
+Device `dev-infinix-mobility-limited-infinix-x650c` (Infinix Hot 8, Android 9), USB powered, battery 77 %, `efficientdet_lite0`.
+Files: `data/raw/phase2/dev/dev-infinix-mobility-limited-infinix-x650c/` (9 files, 2,340 records; order logs in `experiments/logs/dev_*`).
+They fail validation only on `protocol_version: 1.0.0-dev`, as designed; with the suffix removed (scratch copy) all are schema-valid.
+
+| Session | Cells | Outcome |
+|---|---|---|
+| s01 (APK `2f5629ce…`) | default / best_static / adaptive / oracle × steady | 4/4 ended cleanly, 300 records each |
+| s02 (same APK) | adaptive × drift_injected / background_load / thermal | 3/3 clean. The first attempt was cancelled: USB dropped once and the runner lost logcat, so the session was restarted |
+| s03 (APK `44fc955b…`) | calibration cpu1_fp32_dart, cpu4_fp32_dart | 2/2 clean, 120 records each |
+
+Observations (dev defaults, one device, one model; engineering notes, not paper results):
+1. **Energy probe** (`experiments/devices/…_energy_probe.json`, 60 s at 1 s, charging): `current_now` updates every
+   ~1.27 s (step 300 µA). `voltage_now` and `charge_counter` did not change in 60 s. A 120 s probe at 0.1 s hung on
+   this phone (the adb loop is slower than the interval) and was killed.
+2. **Fingerprint alarm in every run.** The loaded library reports `2.20.0-dev0+selfbuilt`, but the knowledge base
+   expects `2.20.0` (the Phase 1 hard-coded string). Every run, steady included, starts with a `fingerprint` drift
+   event. The KB expectation must come from an observed fingerprint, not from Phase 1 metadata.
+3. **Page-Hinkley false alarms on steady** with the dev `delta`/`lambda`: 5–7 alarms per 300 iterations (mostly
+   `preprocess`), about 20 per 1000. These TBDs must be calibrated on steady traces before H-A2.
+4. **The selector walks through every arm.** Each arm's measured latency is above its Phase 1 prior, so an untried arm
+   always looks better. The loop "exploits" to it every `min_dwell` iterations (6–8 switches in the first 150). These
+   moves are labelled `exploit` and are not charged to the exploration budget. Decision needed (ADR-0012): debias the
+   priors, or charge untried-arm trials to the budget.
+5. **`threads_observed` was always 1.** Threads were counted only around interpreter creation, and XNNPACK creates its
+   pool on the first invoke. Fixed on 2026-12-02: threads are re-counted once after the first invoke of each CPU build.
+   On the phone this now gives cpu1 → 2 and cpu4 → 7 (threads created since the build + 1, so not an exact pool size).
+   cpu/wall is about 1.0 vs about 2.0, and median inference is 202 vs 86.5 ms. The §6 acceptance rule ("matches
+   threads_configured") needs to change accordingly.
+6. **The thread-default injection is visible in cpu/wall:** about 1.2 on cpu1 configs before iteration 100, and
+   2.1–2.3 after it.
+7. **`bg_cpu_pct` is always null on Android 9.** Apps cannot read `/proc/stat` (SELinux, Android 8+), so
+   background-load attribution cannot work on this device as designed. Decision needed.
+8. **`thermal_status` is always `none` on API < 29.** `MainActivity.getThermalStatus` returns a constant "none" below
+   Android 10. The preheat therefore ran its full 900 s, and every thermal-scenario record says `none`. This also means
+   the Phase 1 thermal exclusion rule could never trigger on this phone. Battery temperature is readable and could serve
+   as a proxy. Decision needed (shared Phase 1 code, frozen).
+9. **Detection digests are all `det:0`, as in Phase 1.** The cause is that the model files are untrained architecture
+   stubs (see ADR-0016, proposed). The int8 accuracy guard is meaningless until this is resolved.
