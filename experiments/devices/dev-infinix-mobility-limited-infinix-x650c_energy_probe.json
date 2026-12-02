@@ -1,0 +1,33 @@
+{
+ "power_supply": "/sys/class/power_supply/battery",
+ "samples": 60,
+ "requested_interval_s": 1.0,
+ "charging_during_probe": true,
+ "current_now": {
+  "available": true,
+  "changes": 59,
+  "update_interval_s_median": 1.27,
+  "resolution_min_step": 300.0,
+  "min": -85800.0,
+  "max": 200200.0,
+  "sign_while_probing": "positive"
+ },
+ "voltage_now": {
+  "available": true,
+  "changes": 0,
+  "update_interval_s_median": null,
+  "resolution_min_step": null,
+  "min": 4079000.0,
+  "max": 4079000.0,
+  "sign_while_probing": "positive"
+ },
+ "charge_counter": {
+  "available": true,
+  "changes": 0,
+  "update_interval_s_median": null,
+  "resolution_min_step": null,
+  "min": 2223780.0,
+  "max": 2223780.0,
+  "sign_while_probing": "positive"
+ }
+}

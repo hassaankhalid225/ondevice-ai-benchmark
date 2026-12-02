@@ -1,0 +1,4 @@
+1	efficientdet_lite0:oracle/steady
+2	efficientdet_lite0:best_static/steady
+3	efficientdet_lite0:default/steady
+4	efficientdet_lite0:adaptive/steady

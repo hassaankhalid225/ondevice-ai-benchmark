@@ -1,0 +1,3 @@
+1	efficientdet_lite0:adaptive/drift_injected
+2	efficientdet_lite0:adaptive/background_load
+3	efficientdet_lite0:adaptive/thermal
