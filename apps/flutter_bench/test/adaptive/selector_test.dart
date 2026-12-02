@@ -53,6 +53,23 @@ SelectorParams params({
 }
 
 void main() {
+  test('prior level correction stops the walk through every arm when all priors are optimistic', () {
+    // SYNTHETIC: every arm is truly 1.5x its prior; prior order a < b < g is correct.
+    final priors = {a.id: 100.0, b.id: 110.0, g.id: 120.0};
+    final truth = {for (final e in priors.entries) e.key: e.value * 1.5};
+    final s = Selector(arms: [a, b, g], initial: a, params: params(budget: 0), priorMs: priors);
+    final r = simulate(s, 300, truth);
+    expect(r.switches, 0);
+    expect(s.priorLevelShift, closeTo(math.log(1.5), 0.05));
+  });
+
+  test('without a level shift a truly better arm is still taken', () {
+    // SYNTHETIC: a is measured 1.5x its prior, b is truly much faster than a.
+    final s = Selector(arms: [a, b], initial: a, params: params(budget: 0), priorMs: {a.id: 100.0, b.id: 60.0});
+    final r = simulate(s, 300, {a.id: 150.0, b.id: 80.0});
+    expect(r.last, b);
+  });
+
   test('config ids round-trip and match the protocol pattern', () {
     for (final c in [...enumerateConfigSpace(vision: true), AdaptiveConfig.pluginDefault]) {
       expect(configIdPattern.hasMatch(c.id), isTrue, reason: c.id);
@@ -128,7 +145,9 @@ void main() {
     final s = Selector(arms: [a, b], initial: a,
         params: params(algo: SelectorAlgorithm.epsilonGreedy, budget: 0.1), rng: math.Random(5));
     final r = simulate(s, 2000, {'cpu4_fp32_dart': 200, 'cpu4_fp32_native': 100});
-    expect(r.last, b);
+    // Converged = most of the second half on the better arm (the final iteration may be an exploration step).
+    final secondHalf = r.visited.sublist(1000);
+    expect(secondHalf.where((id) => id == b.id).length / secondHalf.length, greaterThan(0.9));
   });
 
   test('reason names match schema 1.2 enum', () {

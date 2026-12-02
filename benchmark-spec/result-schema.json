@@ -71,6 +71,7 @@
     "loop_overhead_ms": { "type": ["number", "null"], "minimum": 0, "description": "1.2: MAPE-K monitor+analyze+plan time for this iteration, outside t0..t3; excludes executed switches" },
     "kb_expected_ms": { "type": ["number", "null"], "minimum": 0, "description": "1.2: knowledge-base expected end_to_end_ms for the active configuration" },
     "bg_cpu_pct": { "type": ["number", "null"], "minimum": 0, "description": "1.2: CPU load of other processes (covariate)" },
+    "battery_temp_c": { "type": ["number", "null"], "description": "1.2: battery temperature in °C (ACTION_BATTERY_CHANGED); thermal covariate where thermal_status is unavailable (API < 29), ADR-0017" },
     "adaptation_event": {
       "type": ["object", "null"], "additionalProperties": false,
       "required": ["from_config", "to_config", "reason"],

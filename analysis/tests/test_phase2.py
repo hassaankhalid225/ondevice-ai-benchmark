@@ -203,6 +203,16 @@ def test_knowledge_base_uses_audited_runtime_not_record_labels(synthetic_raw: Pa
     assert diff["fingerprints"][0]["litert_version"] == "a"
 
 
+def test_knowledge_base_prefers_observed_bundled_fingerprint(synthetic_raw: Path):
+    """The start-up check must compare with what the library reports, not the audit label (dev test 2026-12-02)."""
+    df = load_raw(synthetic_raw)
+    kb = build_knowledge_base(df, {"dev-test-phone": {"linked_runtime": {"flutter": "2.20.0", "android_native": "x"}}},
+                              bundled={"tflite_version": "2.20.0-dev0+selfbuilt", "lib_sha256": "ab" * 32, "source": "s"})
+    fp = kb["fingerprints"][0]
+    assert fp["litert_version"] == "2.20.0-dev0+selfbuilt" and fp["declared_litert"] == "2.20.0"
+    assert fp["lib_sha256"] == "ab" * 32
+
+
 def test_phase1_macros_render(synthetic_raw: Path):
     from benchkit.compare import compare_all
     from benchkit.paper_macros import phase1_macros, render

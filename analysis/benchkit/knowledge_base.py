@@ -38,6 +38,11 @@ def load_devices(path: Path = DEVICES_PATH) -> dict[str, dict]:
     return (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("devices") or {}
 
 
+def load_bundled_runtime(path: Path = DEVICES_PATH) -> dict | None:
+    """Observed fingerprint of the LiteRT library bundled in the Flutter APK (same on every device)."""
+    return (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("flutter_bundled_runtime")
+
+
 def _rel(p: str) -> str:
     try:
         return Path(p).resolve().relative_to(REPO_ROOT).as_posix()
@@ -78,12 +83,18 @@ def _load_ms(df: pd.DataFrame) -> pd.DataFrame:
                  sources=("source_file", lambda s: sorted({_rel(x) for x in s}))).reset_index()
 
 
-def build_knowledge_base(df: pd.DataFrame, devices: dict[str, dict] | None = None) -> dict:
+def build_knowledge_base(df: pd.DataFrame, devices: dict[str, dict] | None = None,
+                         bundled: dict | None = None) -> dict:
     """Build the knowledge-base dict (kb_schema "1", read by `knowledge_base.dart`) from Phase 1 records.
 
-    ``df`` must contain only Phase 1 records (protocol 0.x) after exclusions.
+    ``df`` must contain only Phase 1 records (protocol 0.x) after exclusions. ``bundled`` is the observed
+    fingerprint of the Flutter APK's LiteRT library (``tflite_version`` as returned by ``TfLiteVersion()``,
+    ``lib_sha256``). When given, the app's start-up check compares against it instead of the audited
+    version label, which differs in spelling ("2.20.0" vs "2.20.0-dev0+selfbuilt", dev test 2026-12-02).
     """
-    devices = load_devices() if devices is None else devices
+    if devices is None:
+        devices = load_devices()
+        bundled = load_bundled_runtime() if bundled is None else bundled
     if not df.empty and any(str(v).split(".")[0] != "0" for v in df["protocol_version"].unique()):
         raise ValueError("knowledge base is built from Phase 1 (protocol 0.x) records only (ADR-0011)")
     st = stage_table(df)
@@ -157,7 +168,11 @@ def build_knowledge_base(df: pd.DataFrame, devices: dict[str, dict] | None = Non
 
     fingerprints = []
     for dev, g in df[df["platform"] == "flutter"].groupby("device_id"):
-        fingerprints.append({"device_id": dev, "platform": "flutter", "litert_version": linked(dev, "flutter"),
+        fingerprints.append({"device_id": dev, "platform": "flutter",
+                             "litert_version": (bundled or {}).get("tflite_version") or linked(dev, "flutter"),
+                             "lib_sha256": (bundled or {}).get("lib_sha256"),
+                             "declared_litert": linked(dev, "flutter"),
+                             "bundled_source": (bundled or {}).get("source"),
                              "record_runtime_versions": sorted(set(map(str, g["runtime_version"]))),
                              "threads_observed": None,
                              "source": ((devices.get(dev) or {}).get("linked_runtime") or {}).get("source"),

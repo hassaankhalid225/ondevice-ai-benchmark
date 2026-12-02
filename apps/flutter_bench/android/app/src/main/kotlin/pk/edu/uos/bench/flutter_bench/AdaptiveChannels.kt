@@ -141,11 +141,14 @@ object AdaptiveChannels {
         val charge = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
         val voltage = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
         val plugged = (sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        // tenths of a degree C; available on every API level, unlike PowerManager thermal status (API 29+)
+        val temp = sticky?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
         return mapOf(
             "currentUa" to if (current == Int.MIN_VALUE) null else current,
             "chargeCounterUah" to if (charge == Int.MIN_VALUE || charge <= 0) null else charge,
             "voltageMv" to if (voltage <= 0) null else voltage,
-            "charging" to plugged
+            "charging" to plugged,
+            "tempC" to if (temp == Int.MIN_VALUE) null else temp / 10.0
         )
     }
 

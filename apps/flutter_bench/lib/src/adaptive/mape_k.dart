@@ -142,8 +142,15 @@ class MapeKLoop {
   }
 
   /// Start-up analysis: compare the runtime fingerprint with the knowledge base (ADR-0013).
-  static bool fingerprintMismatch({required String? expectedLitertVersion, required String? observedLitertVersion}) =>
-      expectedLitertVersion != null && observedLitertVersion != null && expectedLitertVersion != observedLitertVersion;
+  /// The library hash, when both sides have one, is the stronger check: two builds can share a version string.
+  static bool fingerprintMismatch({
+    required String? expectedLitertVersion,
+    required String? observedLitertVersion,
+    String? expectedLibSha256,
+    String? observedLibSha256,
+  }) =>
+      (expectedLitertVersion != null && observedLitertVersion != null && expectedLitertVersion != observedLitertVersion) ||
+      (expectedLibSha256 != null && observedLibSha256 != null && expectedLibSha256 != observedLibSha256);
 
   /// Called after an executed switch (also for externally forced ones).
   void onSwitchExecuted() => _resetDetectors();

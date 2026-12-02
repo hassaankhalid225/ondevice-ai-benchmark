@@ -27,7 +27,7 @@ from . import phase2 as p2
 from .compare import compare_all
 from .figures import make_all
 from .io import apply_exclusions, load_exclusions, load_raw
-from .knowledge_base import build_knowledge_base, load_devices
+from .knowledge_base import build_knowledge_base, load_bundled_runtime, load_devices
 from .paper_macros import phase1_macros, render
 from .phase2_figures import make_all_phase2
 from .protocol import load_adaptive_protocol, unresolved_parameters
@@ -84,7 +84,7 @@ def cmd_export_protocol(args: argparse.Namespace) -> int:
 
 
 def cmd_knowledge_base(args: argparse.Namespace) -> int:
-    kb = build_knowledge_base(_load(Path(args.root)), load_devices())
+    kb = build_knowledge_base(_load(Path(args.root)), load_devices(), load_bundled_runtime())
     print(f"{len(kb['entries'])} entries, {len(kb['switch_costs'])} switch costs, "
           f"{kb['provenance']['n_source_files']} source files.")
     _write_json(kb, Path(args.out), *([Path(args.app_copy)] if args.app_copy else []))

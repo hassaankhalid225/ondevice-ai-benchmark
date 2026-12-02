@@ -5,6 +5,15 @@
 #   audits (ADR-0009, ADR-0010). Phase 1 record `runtime_version` fields are NOT trusted for this:
 #   on the Hot 8 the Flutter records say 2.16.1 but the APK links 2.20.0 (ADR-0009).
 # Add a device here when it is registered in docs/04-device-matrix.md. Never invent devices.
+#
+# `flutter_bundled_runtime` = what the LiteRT library inside the Flutter APK reports about itself
+#   (TfLiteVersion() and the library file's SHA-256, `runtime_fingerprint` in records). It is a property of
+#   the APK, so it is the same on every device. The knowledge base uses it as the start-up expectation.
+#   Update it (with source) whenever tflite_flutter or its LiteRT dependency changes.
+flutter_bundled_runtime:
+  tflite_version: "2.20.0-dev0+selfbuilt"
+  lib_sha256: "246a3e0f91308ff27dfd74eea8fe03622303c6bd1d54b5d722f0abe099d2bd57"
+  source: "runtime_fingerprint of adaptive APK 44fc955b (tflite_flutter 0.12.1), dev run on dev-infinix-mobility-limited-infinix-x650c, 2026-12-02"
 devices:
   dev-infinix-mobility-limited-infinix-x650c:     # Infinix Hot 8 (runtime slug, ADR-0009)
     registry_id: dev-infinix-x650c

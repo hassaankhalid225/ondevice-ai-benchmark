@@ -27,7 +27,10 @@ class BatterySample {
   final int? voltageMv;
   final int? chargeCounterUah;
   final bool? charging;
-  const BatterySample(this.currentUa, this.voltageMv, this.chargeCounterUah, this.charging);
+
+  /// Battery temperature (°C): thermal covariate on devices without thermal status (API < 29).
+  final double? tempC;
+  const BatterySample(this.currentUa, this.voltageMv, this.chargeCounterUah, this.charging, [this.tempC]);
 }
 
 class PlatformBridge {
@@ -57,7 +60,7 @@ class PlatformBridge {
   static Future<BatterySample> battery() async {
     final r = await _ch.invokeMapMethod<String, dynamic>('battery') ?? const {};
     return BatterySample(r['currentUa'] as int?, r['voltageMv'] as int?, r['chargeCounterUah'] as int?,
-        r['charging'] as bool?);
+        r['charging'] as bool?, (r['tempC'] as num?)?.toDouble());
   }
 
   /// CPU load of all other processes (%), or null where /proc/stat is not readable (Android 8+ often).

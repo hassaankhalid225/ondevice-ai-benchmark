@@ -1,6 +1,6 @@
 {
  "kb_schema": "1",
- "generated_utc": "2026-11-21T21:52:18Z",
+ "generated_utc": "2026-12-02T03:08:31Z",
  "generator": "benchkit 0.1.0 knowledge-base",
  "provenance": {
   "protocol_versions": [
@@ -1928,7 +1928,10 @@
   {
    "device_id": "dev-infinix-mobility-limited-infinix-x650c",
    "platform": "flutter",
-   "litert_version": "2.20.0",
+   "litert_version": "2.20.0-dev0+selfbuilt",
+   "lib_sha256": "246a3e0f91308ff27dfd74eea8fe03622303c6bd1d54b5d722f0abe099d2bd57",
+   "declared_litert": "2.20.0",
+   "bundled_source": "runtime_fingerprint of adaptive APK 44fc955b (tflite_flutter 0.12.1), dev run on dev-infinix-mobility-limited-infinix-x650c, 2026-12-02",
    "record_runtime_versions": [
     "2.16.1",
     "2.20.0"
@@ -1940,7 +1943,10 @@
   {
    "device_id": "dev-infinix-x6515",
    "platform": "flutter",
-   "litert_version": "2.20.0",
+   "litert_version": "2.20.0-dev0+selfbuilt",
+   "lib_sha256": "246a3e0f91308ff27dfd74eea8fe03622303c6bd1d54b5d722f0abe099d2bd57",
+   "declared_litert": "2.20.0",
+   "bundled_source": "runtime_fingerprint of adaptive APK 44fc955b (tflite_flutter 0.12.1), dev run on dev-infinix-mobility-limited-infinix-x650c, 2026-12-02",
    "record_runtime_versions": [
     "2.20.0"
    ],

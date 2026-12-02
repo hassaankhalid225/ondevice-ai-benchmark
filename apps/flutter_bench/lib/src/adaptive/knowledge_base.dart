@@ -98,6 +98,15 @@ class KnowledgeBase {
     return any.length == 1 ? any.first as String? : null;
   }
 
+  /// SHA-256 of the LiteRT library the knowledge base expects (observed bundled library), if recorded.
+  String? expectedLibSha256(String deviceId) {
+    for (final f in fingerprints) {
+      if (f['device_id'] == deviceId && f['platform'] == 'flutter') return f['lib_sha256'] as String?;
+    }
+    final any = fingerprints.where((f) => f['platform'] == 'flutter').map((f) => f['lib_sha256']).toSet();
+    return any.length == 1 ? any.first as String? : null;
+  }
+
   static double? _median(List<double> xs) {
     if (xs.isEmpty) return null;
     final s = [...xs]..sort();

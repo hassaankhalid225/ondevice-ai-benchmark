@@ -1,8 +1,8 @@
 # 0016 · Benchmark models are architecture stubs, not the named pretrained models
 
-- **Status:** proposed (finding recorded 2026-12-02; decision is the author's)
+- **Status:** accepted (2026-12-02; the author delegated the choice to the agent, to be confirmed at the v0.3.1 read-through)
 - **Date:** 2026-12-02
-- **Deciders:** Hassaan Khalid (pending)
+- **Deciders:** Hassaan Khalid (delegated)
 - **Affects:** Phase 1 paper text (frozen, tag `phase1-final`; correction route as in ADR-0015), Phase 2 models and
   accuracy guard, `models/manifest.yaml`, `models/README.md`, possibly a protocol bump for Phase 2.
 
@@ -47,10 +47,20 @@ end-to-end detection ratio, where a light stub kernel inflates the share of deco
 3. **Withdraw the detection and QA results** and keep only MobileNetV3 plus pre-processing findings.
 
 ## Decision
-Not taken. The author decides, ideally before any arXiv upload or submission of the Phase 1 paper
-(`paper_submission_bundle.zip` exists in the working tree). Phase 2 calibration and EXP-003 should not
-start on these models until this is settled, because the accuracy guard (int8 vs fp32 digest
-agreement) is trivially satisfied by `det:0`.
+Options 1 and 2 together, in two steps.
+1. **Phase 1 (now):** disclose and relabel on branch `phase1-corrections`, as part of the ADR-0015 patch release
+   `v0.3.1-multidevice`. Numbers, data and analysis are unchanged. The paper gains a "Workload Graphs"
+   subsection, a relabelled model table (no longer citing Tan et al. / Sun et al. as the model source), a scoped
+   digest claim, the input description (synthetic images, hand-written QA pairs, not SQuAD), the Hot 8
+   thermal-status limitation, threats, and a future-work item. Edited blocks are marked `% ... (ADR-0016)`.
+   Do not post or submit the earlier bundle (`paper_submission_bundle.zip`, built before this correction).
+2. **Phase 2 (before calibration):** use the official pretrained LiteRT models and real images under **new**
+   model ids (`models/README.md` rule: a new file is a new id). The stub ids stay in the manifest for Phase 1
+   reproducibility. Phase 2 data on stubs is dev data only. A full Phase 1 re-run with the official models is
+   future work, run as a new EXP under a new protocol version and never pooled with v0.3.0.
+
+Why not option 3: the decode, packaging and memory findings do not depend on the graph and are the paper's main
+contribution; dropping two workloads would hide data instead of explaining it.
 
 ## Consequences
 - Phase 1 paper: needs a correction whichever option is chosen; it is frozen, so changes follow ADR-0015.

@@ -97,6 +97,9 @@ class _Arm {
   double sum = 0; // weighted sum of log latency
   double w = 0; // weight (prior pseudo-count + discounted observations)
   String? infeasibleReason;
+  double? priorLogMs; // log of the knowledge-base prior, if any
+  int n = 0; // own observations (undiscounted)
+  double ownSum = 0; // sum of own log latencies
 
   _Arm(this.config);
 
@@ -131,14 +134,18 @@ class Selector {
       final arm = _Arm(c);
       final p = priorMs[c.id];
       if (p != null && p > 0) {
-        arm.sum = params.priorWeight * math.log(p);
+        arm.priorLogMs = math.log(p);
+        arm.sum = params.priorWeight * arm.priorLogMs!;
         arm.w = params.priorWeight;
       }
       _arms[c.id] = arm;
     }
     _arms.putIfAbsent(initial.id, () => _Arm(initial));
     _switchCostMs.addAll(switchCostPriorMs);
-    _sinceSwitch = params.minDwell; // allow a plan on the first decision
+    // The first plan also waits min_dwell observations, so the prior level correction has data
+    // (dev test 2026-12-02: a plan after one observation left GPU after a single inference).
+    // Forced moves (infeasible current config) are not delayed.
+    _sinceSwitch = 0;
   }
 
   AdaptiveConfig get current => _current;
@@ -177,10 +184,33 @@ class Selector {
     final arm = _arms[_current.id]!;
     arm.sum += math.log(endToEndMs);
     arm.w += 1;
+    arm.n += 1;
+    arm.ownSum += math.log(endToEndMs);
+    if (arm.n == params.minDwell && arm.priorLogMs != null) _correctPriorLevel();
     if (_lastReason == SwitchReason.explore) _exploreSpent += 1;
     final cap = memoryCapMib;
     if (cap != null && pssMb != null && pssMb > cap) {
       arm.infeasibleReason = 'memory_cap';
+    }
+  }
+
+  /// Log-ratio (measured / prior) averaged over arms with at least `minDwell` own observations;
+  /// 0 until one such arm exists. Exposed for tests and logs.
+  double get priorLevelShift => _priorShift;
+  double _priorShift = 0;
+
+  /// Prior level correction (dev test 2026-12-02, ADR-0017): Phase 1 priors were measured without the
+  /// adaptive loop's overhead, so every measured arm came out slower than its prior and each untried arm
+  /// looked better, which made the loop walk through all arms. Shift the priors of untried arms by the
+  /// mean measured/prior log-ratio of the tried arms. Relative order of the priors is kept.
+  void _correctPriorLevel() {
+    final tried = _arms.values.where((a) => a.priorLogMs != null && a.n >= params.minDwell).toList();
+    if (tried.isEmpty) return;
+    final shift = tried.fold<double>(0, (s, a) => s + (a.ownSum / a.n - a.priorLogMs!)) / tried.length;
+    final delta = shift - _priorShift;
+    _priorShift = shift;
+    for (final a in _arms.values) {
+      if (a.n == 0 && a.priorLogMs != null) a.sum += a.w * delta; // moves the mean by delta, keeps the weight
     }
   }
 

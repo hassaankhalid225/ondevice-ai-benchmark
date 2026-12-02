@@ -76,6 +76,17 @@ void main() {
     expect(MapeKLoop.fingerprintMismatch(expectedLitertVersion: '2.20.0', observedLitertVersion: '2.16.1'), isTrue);
     expect(MapeKLoop.fingerprintMismatch(expectedLitertVersion: '2.20.0', observedLitertVersion: '2.20.0'), isFalse);
     expect(MapeKLoop.fingerprintMismatch(expectedLitertVersion: null, observedLitertVersion: '2.16.1'), isFalse);
+    // same version string, different library build -> mismatch; same hash -> no mismatch
+    expect(
+        MapeKLoop.fingerprintMismatch(
+            expectedLitertVersion: '2.20.0-dev0+selfbuilt', observedLitertVersion: '2.20.0-dev0+selfbuilt',
+            expectedLibSha256: 'aa', observedLibSha256: 'bb'),
+        isTrue);
+    expect(
+        MapeKLoop.fingerprintMismatch(
+            expectedLitertVersion: '2.20.0-dev0+selfbuilt', observedLitertVersion: '2.20.0-dev0+selfbuilt',
+            expectedLibSha256: 'aa', observedLibSha256: 'aa'),
+        isFalse);
   });
 
   test('knowledge base: exact device first, then device-class median', () {

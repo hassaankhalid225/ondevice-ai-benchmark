@@ -187,8 +187,9 @@ class AdaptiveRunner {
     );
 
     // ---------------------------------------------------------------- scenario setup
+    String? preheatDetail;
     if (spec.scenario == 'thermal') {
-      await _preheat();
+      preheatDetail = await _preheat();
     } else {
       await _waitCool();
     }
@@ -201,7 +202,7 @@ class AdaptiveRunner {
     } else if (spec.scenario == 'background_load') {
       injection = {'type': 'background_load', 'active': false, 'at_iteration': params.bgWindowStart, 'detail': '${params.stressThreads} threads'};
     } else if (spec.scenario == 'thermal') {
-      injection = {'type': 'thermal', 'active': true, 'at_iteration': 0, 'detail': 'preheated'};
+      injection = {'type': 'thermal', 'active': true, 'at_iteration': 0, 'detail': preheatDetail};
     }
 
     // ---------------------------------------------------------------- build initial interpreter
@@ -214,7 +215,11 @@ class AdaptiveRunner {
     };
     Map<String, dynamic>? pendingDrift;
     final expectedVersion = kb.expectedLitertVersion(deviceId);
-    if (MapeKLoop.fingerprintMismatch(expectedLitertVersion: expectedVersion, observedLitertVersion: libFp.litertVersion)) {
+    if (MapeKLoop.fingerprintMismatch(
+        expectedLitertVersion: expectedVersion,
+        observedLitertVersion: libFp.litertVersion,
+        expectedLibSha256: kb.expectedLibSha256(deviceId),
+        observedLibSha256: libFp.libSha256)) {
       pendingDrift = {'iteration': 0, 'stage': 'fingerprint', 'statistic': null, 'threshold': null, 'attribution': 'unknown'};
       if (loop.planning) selector.onDrift();
       onLog?.call('[DRIFT] fingerprint: expected LiteRT $expectedVersion, loaded ${libFp.litertVersion}');
@@ -239,7 +244,7 @@ class AdaptiveRunner {
     final total = calibration ? 120 : params.iterationsPerRun; // calibration: 20 warm-up + 100 measure
     final sw = Stopwatch();
     final lo = Stopwatch();
-    double? pss, bgCpu;
+    double? pss, bgCpu, batteryTemp;
     String thermal = await SystemMetrics.getThermalStatus();
     var cpuMark = ProcProbe.cpuTimeMs();
     final wallMark = Stopwatch()..start();
@@ -302,7 +307,10 @@ class AdaptiveRunner {
               now < 0 ? f0 : f0.withThreads(configured: f0.threadsConfigured, observed: now - built.threadsBefore + 1, cpuWall: f0.cpuWallRatio));
         }
         if (i % params.pssEveryN == 0) pss = await SystemMetrics.getPssMb();
-        if (i % params.thermalEveryN == 0) thermal = await SystemMetrics.getThermalStatus();
+        if (i % params.thermalEveryN == 0) {
+          thermal = await SystemMetrics.getThermalStatus();
+          batteryTemp = (await PlatformBridge.battery()).tempC;
+        }
         if (i % params.bgCpuEveryN == 0) bgCpu = await PlatformBridge.otherProcessCpuPct();
         final sample = StageSample(
           preprocessMs: t1 / 1000.0,
@@ -369,6 +377,7 @@ class AdaptiveRunner {
           'pss_mb': pss,
           'thermal_status': thermal,
           'bg_cpu_pct': bgCpu,
+          'battery_temp_c': batteryTemp,
           'output_digest': digest,
           'adaptation_event': pendingEvent,
           'drift_detected_at': pendingDrift,
@@ -532,15 +541,25 @@ class AdaptiveRunner {
     }
   }
 
-  Future<void> _preheat() async {
+  /// Returns the injection detail: how the preheat ended and the battery temperature before/after.
+  /// Below API 29 thermal status is always "none" (dev test 2026-12-02), so the preheat runs its full
+  /// 900 s there and the battery temperature is the only thermal evidence.
+  Future<String> _preheat() async {
+    final t0 = (await PlatformBridge.battery()).tempC;
     await PlatformBridge.startStress(math.max(params.stressThreads, 4));
     final sw = Stopwatch()..start();
+    var ended = 'timeout';
     while (sw.elapsed.inSeconds < 900) {
       final t = await SystemMetrics.getThermalStatus();
-      if (t == 'moderate' || t == 'severe' || t == 'critical') break;
+      if (t == 'moderate' || t == 'severe' || t == 'critical') {
+        ended = t;
+        break;
+      }
       await Future<void>.delayed(const Duration(seconds: 5));
     }
     await PlatformBridge.stopStress();
+    final t1 = (await PlatformBridge.battery()).tempC;
+    return 'preheated ${sw.elapsed.inSeconds} s, ended: $ended, battery ${t0 ?? 'na'} -> ${t1 ?? 'na'} C';
   }
 }
 
