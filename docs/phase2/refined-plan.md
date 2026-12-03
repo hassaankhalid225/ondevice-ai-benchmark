@@ -1,6 +1,6 @@
 # Self-Adaptive On-Device Inference for Cross-Platform Mobile Apps under Interacting Uncertainties
 
-*Refined plan (draft, updated 2026-12-02), Hassaan Khalid, University of Sargodha. For discussion with the co-author.*
+*Refined plan (draft, updated 2026-12-04: ADR-0016 correction added), Hassaan Khalid, University of Sargodha. For discussion with the co-author.*
 *The full text of Cámara et al. (TAAS 2026) is embargoed and was not read. The uncertainty vocabulary below is taken
 from its abstract and, in detail, from the two open sources it builds on: the UNISON seminar report (NII Shonan
 No. 232) and Cámara et al. (MODELS 2022). Notes: `literature/notes/camara2026-uncertainty-interaction.md`.*
@@ -11,9 +11,13 @@ author's approval and must be checked against spec §5 (`AGENT_PROMPT_self_adapt
 **Motivation.** We benchmarked Flutter against native Android apps on two entry-tier phones (46,316 retained
 records):
 - **GPU kernel.** Kernel time was equivalent (±5 %, TOST) in five of eight shared GPU configurations.
-  Two were slower under Flutter (EfficientDet-Lite0 on one phone, 15–19 %), and one was inconclusive.
+  Two were slower under Flutter (the detection workload on one phone, 15–19 %), and one was inconclusive.
 - **Outside the kernel.** The larger costs were here. Pure-Dart image decoding was 4.2–11.5× slower than native
-  codecs, which made end-to-end GPU object detection 1.57–2.00× slower.
+  codecs, which made the end-to-end GPU detection pipeline 1.57–2.00× slower.
+- **Correction (ADR-0016, 2026-12-02).** Two of the three Phase 1 models were untrained stand-in graphs, not the
+  published EfficientDet-Lite0 and MobileBERT, and the inputs were synthetic. Pipeline findings (decode,
+  pre-processing, dependency drift) do not depend on the weights; kernel numbers for those two do not describe the
+  real networks. Phase 2 uses official pretrained files (`docs/phase2/model-candidates.md`) and real COCO images.
 - **Dependency defaults.** Default dependency resolution silently linked a different LiteRT version and thread
   default. This changed default CPU latency by up to 2× on one phone.
 
