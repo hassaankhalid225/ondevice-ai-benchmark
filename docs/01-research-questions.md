@@ -56,60 +56,76 @@ This is the primary evidence; Holm-adjusted p-values are reported beside it.
 
 ---
 
-# Phase 2: Self-adaptive extension (RQ-A1..RQ-A3)
+# Phase 2: Self-adaptive extension (P2-RQ1..P2-RQ3)
 
-Phase 1 RQ1..RQ5 and H1..H5 above are frozen. Phase 2 questions use the prefix `A` so IDs never
-clash. Thresholds marked **TBD** are fixed by the author **before** the Phase 2 campaign starts
-(pre-registration), recorded with a date here and in an ADR, and never changed after data is seen.
+Phase 1 RQ1..RQ5 and H1..H5 above are frozen. Phase 2 uses the ids `P2-RQ1..P2-RQ3` in the repo (in
+`paper-phase2/` they are simply RQ1–RQ3). The RQs are the co-author's wording of 2026-12-04, adopted verbatim
+(ADR-0018). They replace RQ-A1..RQ-A4, whose ids are retired. Thresholds marked **TBD** are fixed by the author
+**before** the campaign (pre-registration), recorded with a date here and in an ADR, and never changed after data
+is seen.
 
-Definitions used below:
+Definitions:
+- **Uncertainty sources:** U1 dependency-induced drift, U2 device heterogeneity, U3 runtime environment (thermal,
+  background load, memory pressure), U4 knowledge-model error, U5 monitoring noise (ADR-0018).
 - **Configuration** = (delegate, threads, precision, preprocess_path); see `benchmark-spec/protocol-adaptive.yaml`.
-- **Device–model combination** = one device × one model (task).
-- **Controllers:** `default` (what a developer gets out of the box), `best_static` (best fixed
-  configuration per device–model, chosen from the offline calibration sweep), `adaptive` (MAPE-K
-  loop), `oracle` (offline per-scenario best; an upper bound, not deployable). See ADR-0012.
+- **Factor cell** = set of active factors among {drift, heat, load}: `steady`, `drift`, `heat`, `load`,
+  `drift+heat`, `drift+load`, `heat+load` (the triple is optional).
+- **Requirement** = p95 of `end_to_end_ms` ≤ **bound** per model (**TBD**, `requirement.p95_bound_ms`). A run's p95 is
+  computed per session; the cell's p95 is the median of session p95s with a bootstrap 95 % CI.
+- **Controllers:** `default`, `best_static`, `single_source` (latency only), `interaction_aware` (full loop),
+  `oracle` (offline per-cell best; upper bound, not deployable).
 
-## RQ-A1: Whole-pipeline adaptation
-*How much does pipeline-level adaptation (delegate, threads, precision, and whether
-pre-processing runs in Dart or natively) improve end-to-end latency and memory compared with the
-default and the best static configuration, across devices and scenarios?*
+## P2-RQ1 (phenomenon; Monitor)
+*How do runtime uncertainties (device heterogeneity, dependency drift, thermal stress, background load) affect
+on-device inference pipelines, individually and in pairs, and which interactions cause violations that single-source
+analysis misses?*
 
-- **H-A1₁:** The adaptive controller has lower median end-to-end latency than `best_static` (practically
-  significant, rule below) on at least **N = TBD** of **M = TBD** device–model combinations in the
-  non-steady scenarios (drift-injected, background-load, thermal), and is not practically worse
-  than `best_static` in the steady scenario (equivalence within ±**TBD** %).
-- **H-A1b₁:** Adding the pre-processing path to the adaptation space (whole pipeline) gives a
-  larger improvement over `default` than adapting the model configuration alone, for vision models.
-- *Expectation from Phase 1:* the largest gains come from moving vision pre-processing out of Dart;
-  for MobileBERT-QA the gain should be small because tokenization is cheap.
+Design: fixed configurations (the calibration set) × factor cells × device × model, re-measured with the official
+pretrained models and real images (ADR-0016). No adaptation loop is needed.
 
-## RQ-A2: Dependency drift as runtime uncertainty
-*Can the app detect dependency-induced drift at runtime (a changed LiteRT version or thread
-default), and how quickly does it recover by re-adapting?*
+- **H-P2.1a (best static changes):** the configuration with the lowest median `end_to_end_ms` in `steady` is not the
+  best in at least one other factor cell, on at least one device–model combination.
+- **H-P2.1b (relevant interactions exist):** at least one (device, model, configuration, pair) has a requirement
+  violation in the pair cell (CI lower limit above the bound) while neither single-factor cell violates it.
+- **H-P2.1c (non-additivity):** for at least one pair, the interaction contrast on log medians
+  `I = log m(AB) − log m(A) − log m(B) + log m(steady)` has a bootstrap 95 % CI that excludes 0.
+- Either outcome of H-P2.1b is reported: if relevant interactions are rare, that supports pruning to pairs.
 
-- **H-A2₁:** Drift that changes the runtime fingerprint is detected at start-up (0 inferences).
-- **H-A2₂:** Drift that does not change the fingerprint but changes latency is detected within
-  **K = TBD** inferences after injection, with a false-alarm rate below **TBD** per 1,000 inferences
-  in the steady scenario.
-- **H-A2₃:** After detection, the controller returns to within ±**TBD** % of the post-drift
-  oracle latency within **TBD** inferences.
+## P2-RQ2 (diagnosis; Analyze)
+*Can the adaptation loop attribute an observed deviation to its source or combination of sources at runtime, and
+how accurately and quickly?*
 
-## RQ-A3: Overhead of the adaptation loop
-*What overhead does the MAPE-K loop add, especially on entry-tier devices?*
+Analyze order: fingerprint first (U1 without timing), then windowed per-stage residuals against the envelope, then
+attribution (ADR-0018). Ground truth = the injected factor set and its onset.
 
-- **H-A3₁:** Loop overhead (monitor + analyze + plan per inference, excluding executed switches)
-  is below **X = TBD** % of the median end-to-end latency on every device.
-- **H-A3₂:** Memory overhead of the loop (adaptive vs best_static at the same configuration) is
-  below **TBD** MiB.
-- Reported separately: the one-off cost of each executed switch (interpreter rebuild, delegate init).
+- **H-P2.2a:** drift that changes the runtime fingerprint is attributed to U1 at start-up (0 inferences).
+- **H-P2.2b:** attribution accuracy (macro-averaged over factor cells, set-valued match) ≥ **TBD** %.
+- **H-P2.2c:** detection delay after onset ≤ **K = TBD** inferences; false attributions in `steady` below **TBD** per
+  1,000 inferences; in particular, heat mistaken for drift (U3 → U1) is reported separately.
+
+## P2-RQ3 (adaptation; Plan/Execute)
+*Does interaction-aware adaptation improve latency, memory and energy over the default, best static, and
+single-source adaptive configurations, and at what overhead?*
+
+- **H-P2.3a:** `interaction_aware` has a lower requirement-violation rate than `single_source` in the pair cells on
+  at least **N = TBD** of **M = TBD** device–model combinations.
+- **H-P2.3b:** `interaction_aware` is not practically worse than `best_static` in `steady` (TOST ±**TBD** %).
+- **H-P2.3c (cost):** loop overhead (monitor + analyze + plan per inference) < **X = TBD** % of the median
+  end-to-end latency on every device; memory overhead < **TBD** MiB; executed-switch costs reported separately.
 
 ## Analysis mapping (Phase 2)
 | RQ | Primary metric(s) | Test | Effect size |
 |---|---|---|---|
-| RQ-A1 | `end_to_end_ms`, `pss_mb`, energy per inference | Mann–Whitney U on session medians, adaptive vs each baseline, per device × model × scenario | Cliff's δ + median ratio with bootstrap 95% CI; TOST for equivalence |
-| RQ-A2 | detection delay (inferences, ms), false alarms per 1,000 inferences, recovery time | descriptive per injection + bootstrap CI across sessions | – |
-| RQ-A3 | `loop_overhead_ms` share of `end_to_end_ms`, switch cost | descriptive, bootstrap CI | – |
+| P2-RQ1 | session p95 and median of `end_to_end_ms` and stages, per cell | violation = bootstrap CI of the cell p95 above the bound; relevant interaction rule above | interaction contrast `I` with bootstrap CI; best-config change |
+| P2-RQ2 | attribution accuracy, detection delay (inferences, ms), false attributions per 1,000 | descriptive per injection, bootstrap CI across sessions | – |
+| P2-RQ3 | violation rate, `end_to_end_ms`, `pss_mb`, energy per inference, `loop_overhead_ms` | Mann–Whitney U on session medians, controller vs each baseline, Holm per family | Cliff's δ + median ratio with bootstrap 95 % CI; TOST for equivalence |
 
-Statistical standards are the same as Phase 1 (ADR-0005, ADR-0007): session medians as the unit,
-Holm–Bonferroni per RQ family, α = 0.05, practical significance = |δ| ≥ 0.33 and ratio CI outside
-[0.95, 1.05]. Phase 1 and Phase 2 data are never pooled (different protocols).
+Statistical standards are the same as Phase 1 (ADR-0005, ADR-0007): session medians (and session p95s) as the unit,
+Holm–Bonferroni per RQ family, α = 0.05, practical significance = |δ| ≥ 0.33 and ratio CI outside [0.95, 1.05].
+Phase 1 and Phase 2 data are never pooled (different protocols).
+
+## Superseded (kept for history)
+- 2026-11-21 plan: RQ-A1 whole-pipeline benefit, RQ-A2 drift detection, RQ-A3 overhead.
+- 2026-12-04 refined plan: RQ-A1..A4 (A3 relevant interactions, A4 overhead).
+Mapping: A2 + the attribution part of A3 → P2-RQ2; A1 + the controller comparison of A3 + A4 (as a cost) → P2-RQ3;
+the interaction question of A3 → P2-RQ1.
