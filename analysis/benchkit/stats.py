@@ -111,8 +111,13 @@ def compare_samples(x: np.ndarray, y: np.ndarray, *, resamples: int = 10_000, se
     y = np.asarray(y, dtype=float)
     y = y[~np.isnan(y)]
     res = mannwhitneyu(x, y, alternative="two-sided")
+    p_value = float(res.pvalue)
+    if np.isnan(p_value) and x.size and y.size and np.ptp(np.concatenate([x, y])) == 0:
+        # All values tied (identical constant samples): SciPy >= 1.15 returns NaN; the test
+        # has no evidence of a difference, so p = 1 (the value older SciPy releases gave).
+        p_value = 1.0
     eq_p = tost_p(x, y, bounds=equivalence_band)
     d = cliffs_delta(x, y)
     r, lo, hi = bootstrap_median_ratio_ci(x, y, resamples=resamples, seed=seed)
     return Comparison(int(x.size), int(y.size), float(np.median(x)), float(np.median(y)),
-                      float(res.statistic), float(res.pvalue), eq_p, d, cliffs_magnitude(d), r, lo, hi)
+                      float(res.statistic), p_value, eq_p, d, cliffs_magnitude(d), r, lo, hi)
