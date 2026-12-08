@@ -140,6 +140,28 @@ def cmd_phase2_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rq1_analyze(args: argparse.Namespace) -> int:
+    from . import rq1
+
+    proto = load_adaptive_protocol()
+    root = Path(args.root)
+    df = _load_phase2(root) if root.exists() else pd.DataFrame()
+    if df.empty:
+        print(f"No Phase 2 data under {root}. Collect P2-RQ1 factorial runs first (EXP-003).")
+        return 0
+    bounds = None
+    if args.bound:
+        bounds = {k: float(v) for k, v in (b.split("=", 1) for b in args.bound)}
+        print(f"[WARN] exploratory bounds {bounds} override the protocol: not pre-registered, never for the paper")
+    tables = rq1.analyze_rq1(df, proto, bounds=bounds)
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, frame in tables.items():
+        frame.to_csv(out / f"{name}.csv", index=False)
+        print(f"Wrote {len(frame)} rows → {out / f'{name}.csv'}")
+    return 0
+
+
 def cmd_phase2_run(args: argparse.Namespace) -> int:
     from .runner_phase2 import run_phase2_session
 
@@ -329,17 +351,26 @@ def build_parser() -> argparse.ArgumentParser:
                     help="pre-registered tolerance (fraction) for recovery vs oracle, H-A2 (TBD by author)")
     pa.set_defaults(func=cmd_phase2_analyze)
 
+    rq = sub.add_parser("rq1-analyze", help="Phase 2 P2-RQ1: factor-cell summaries, pairwise interactions, best-config change")
+    rq.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR / "exp003"))
+    rq.add_argument("--out-dir", default=str(PHASE2_PROCESSED_DIR))
+    rq.add_argument("--bound", action="append", metavar="MODEL=MS",
+                    help="exploratory p95 bound override (repeatable); default: requirement.p95_bound_ms")
+    rq.set_defaults(func=cmd_rq1_analyze)
+
     pr = sub.add_parser("phase2-run", help="Phase 2: orchestrate one EXP-003 session over ADB (latency runs, plugged in)")
     pr.add_argument("--device", "-d", required=True, help="registered device_id (docs/04-device-matrix.md)")
     pr.add_argument("--session", "-k", type=int, required=True)
-    pr.add_argument("--mode", choices=["run", "calibration"], default="run")
+    pr.add_argument("--mode", choices=["run", "calibration", "factorial"], default="run",
+                    help="factorial = P2-RQ1 fixed configs x factor cells (ADR-0018)")
     pr.add_argument("--models", nargs="+", required=True, help="model ids, e.g. efficientdet_lite0")
     pr.add_argument("--controllers", nargs="+", default=None, help="default: evaluation.controllers")
-    pr.add_argument("--scenarios", nargs="+", default=None, help="default: evaluation (run) or calibration scenarios")
-    pr.add_argument("--config-ids", nargs="+", default=None, help="calibration: config ids to sweep")
+    pr.add_argument("--scenarios", nargs="+", default=None,
+                    help="factor cells; default: evaluation.cells (run), rq1.cells (factorial) or calibration.cells")
+    pr.add_argument("--config-ids", nargs="+", default=None, help="calibration / factorial: config ids")
     pr.add_argument("--serial", "-s", default=None)
     pr.add_argument("--install", action="store_true", help="install app-release-adaptive.apk first")
-    pr.add_argument("--dev", action="store_true", help="dev run (1.0.0-dev, TBDs allowed); files go to data/raw/phase2/dev/")
+    pr.add_argument("--dev", action="store_true", help="dev run (<version>-dev, TBDs allowed); files go to data/raw/phase2/dev/")
     pr.add_argument("--cooldown", type=float, default=None, help="seconds between cells (default: protocol)")
     pr.add_argument("--dry-run", action="store_true", help="print and log the cell order only")
     pr.set_defaults(func=cmd_phase2_run)

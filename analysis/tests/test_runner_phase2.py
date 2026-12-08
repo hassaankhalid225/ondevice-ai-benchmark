@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import pandas as pd
+import pytest
 
 from benchkit import phase2 as p2
 from benchkit import runner_phase2 as rp
@@ -123,3 +124,27 @@ def test_screen_state_detects_locked_and_asleep():
     assert rp.screen_state("  mWakefulness=Awake\n", "isStatusBarKeyguard=false") == (True, False)
     assert rp.screen_state("  mWakefulness=Asleep\n", "isStatusBarKeyguard=true") == (False, True)
     assert rp.screen_state("  mWakefulness=Awake\n", "    isStatusBarKeyguard=true") == (True, True)
+
+
+def test_factorial_cells_are_seeded_complete_and_fixed():
+    cells = ["steady", "drift", "heat", "load", "drift+heat", "drift+load", "heat+load"]
+    a = rp.factorial_cells(["m"], ["cpu4_fp32_dart", "gpu_fp32_dart"], cells, 1, 20270201)
+    b = rp.factorial_cells(["m"], ["cpu4_fp32_dart", "gpu_fp32_dart"], cells, 1, 20270201)
+    c = rp.factorial_cells(["m"], ["cpu4_fp32_dart", "gpu_fp32_dart"], cells, 2, 20270201)
+    assert a == b and a != c and len(a) == 14
+    assert {x.scenario for x in a} == set(cells) and {x.controller for x in a} == {"fixed"}
+    assert all(x.mode == "factorial" and x.config_id for x in a)
+    assert "--es" in rp.launch_args(a[0], 1, dev=False) and "factorial" in rp.launch_args(a[0], 1, dev=False)
+
+
+@pytest.mark.parametrize("bad", ["thermal", "load+drift", "calibration"])
+def test_factorial_cells_reject_non_cells(bad):
+    with pytest.raises(ValueError):
+        rp.factorial_cells(["m"], ["cpu4_fp32_dart"], ["steady", bad], 1, 1)
+
+
+def test_protocol_cells_resolve_from_the_adaptive_protocol():
+    from benchkit.protocol import load_adaptive_protocol
+    proto = load_adaptive_protocol()
+    assert rp.protocol_cells(proto, "required") == ["steady", "drift", "heat", "load", "drift+heat", "drift+load", "heat+load"]
+    assert rp.protocol_cells(proto, "all")[-1] == "drift+heat+load"

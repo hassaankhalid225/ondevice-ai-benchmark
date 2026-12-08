@@ -23,22 +23,25 @@ import 'knowledge_base.dart';
 import 'mape_k.dart';
 import 'platform_bridge.dart';
 import 'record_writer.dart';
+import 'scenario_factors.dart';
 import 'selector.dart';
 import 'vision_preprocess.dart';
 
 /// One app launch = one run.
 class RunSpec {
-  /// `run` (controller × scenario), `calibration` (one fixed config, warm-up + measure) or
+  /// `run` (controller × cell), `calibration` (one fixed config, warm-up + measure),
+  /// `factorial` (P2-RQ1: one fixed config in one factor cell, warm-up + measure, no loop; ADR-0018) or
   /// `idle` (energy baseline: the model is loaded in one fixed config, no inference, ADR-0014).
   final String mode;
   final String modelId;
 
-  /// default | best_static | adaptive | oracle | fixed
+  /// default | best_static | single_source | interaction_aware | oracle | fixed (1.0.0: adaptive)
   final String controller;
 
-  /// steady | drift_injected | background_load | thermal | calibration
+  /// Factor cell (steady | drift | heat | load | drift+heat | drift+load | heat+load | drift+heat+load),
+  /// `calibration`, or a 1.0.0 scenario name (drift_injected | background_load | thermal).
   final String scenario;
-  final String? configId; // calibration and idle only
+  final String? configId; // calibration, factorial and idle only
   final int session;
   final bool energy;
 
@@ -92,11 +95,17 @@ class AdaptiveRunner {
     final deviceId = await SystemMetrics.getDeviceId();
     final deviceClass = (params.campaign['device_class'] as Map?)?[deviceId] as String?;
     final libFp = await RuntimeFingerprint.captureLibrary();
+    final factors = ScenarioFactors.parse(spec.scenario);
+    final factorial = spec.mode == 'factorial';
+    if (factorial && (spec.configId == null || spec.controller != 'fixed' || !ScenarioFactors.isCellName(spec.scenario))) {
+      throw ArgumentError('factorial mode needs --es controller fixed, a config_id and a factor cell as scenario');
+    }
+    final bound = params.requirementBoundMs(spec.modelId);
     final runId = '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-${math.Random().nextInt(1 << 32).toRadixString(16)}';
 
     final writer = RecordWriter(
       header: {
-        'schema_version': '1.2',
+        'schema_version': '1.3',
         'protocol_version': params.protocolVersion,
         'synthetic': false,
         'run_id': runId,
@@ -114,12 +123,15 @@ class AdaptiveRunner {
         'session': spec.session,
         'controller': spec.controller,
         'scenario': spec.scenario,
+        'scenario_factors': factors.toJson(),
+        'requirement_bound_ms': bound,
       },
       fileName: RecordWriter.fileNameFor(
         modelId: spec.modelId,
         middle: switch (spec.mode) {
           'calibration' => '${spec.configId}_${spec.scenario == 'calibration' ? 'calibration' : 'calibration-${spec.scenario}'}',
           'idle' => '${spec.configId}_idle',
+          'factorial' => '${spec.configId}_factorial-${spec.scenario}',
           _ => '${spec.controller}_${spec.scenario}',
         },
         session: spec.session,
@@ -183,27 +195,30 @@ class AdaptiveRunner {
     final loop = MapeKLoop(
       selector: selector,
       detectorParams: params.detector,
-      planning: spec.controller == 'adaptive',
+      planning: const {'adaptive', 'interaction_aware', 'single_source'}.contains(spec.controller),
     );
 
     // ---------------------------------------------------------------- scenario setup
     String? preheatDetail;
-    if (spec.scenario == 'thermal') {
+    if (factors.heat) {
       preheatDetail = await _preheat();
     } else {
       await _waitCool();
     }
     final oracle = spec.controller == 'oracle' ? params.oracleSchedule(deviceId, spec.modelId, spec.scenario) : const <(int, String)>[];
 
+    // Onsets: factorial runs apply every factor from iteration 0 (the warm-up absorbs the transient,
+    // protocol `factors.onset.rq1`); evaluation runs use the pre-registered onset and load window.
+    final driftAt = factorial ? 0 : params.threadDriftAt;
+    final loadStart = factorial ? 0 : params.bgWindowStart;
+    final loadEnd = factorial ? null : params.bgWindowEnd;
     int? threadOverride; // drift injection: effective threads differ from configured, unknown to the loop
-    Map<String, dynamic>? injection;
-    if (spec.scenario == 'drift_injected') {
-      injection = {'type': 'thread_default', 'active': false, 'at_iteration': params.threadDriftAt, 'detail': null};
-    } else if (spec.scenario == 'background_load') {
-      injection = {'type': 'background_load', 'active': false, 'at_iteration': params.bgWindowStart, 'detail': '${params.stressThreads} threads'};
-    } else if (spec.scenario == 'thermal') {
-      injection = {'type': 'thermal', 'active': true, 'at_iteration': 0, 'detail': preheatDetail};
-    }
+    final injections = <String, Map<String, dynamic>>{
+      if (factors.drift) 'drift': {'type': 'thread_default', 'active': false, 'at_iteration': driftAt, 'detail': null},
+      if (factors.heat) 'heat': {'type': 'thermal', 'active': true, 'at_iteration': 0, 'detail': preheatDetail},
+      if (factors.load)
+        'load': {'type': 'background_load', 'active': false, 'at_iteration': loadStart, 'detail': '${params.stressThreads} threads'},
+    };
 
     // ---------------------------------------------------------------- build initial interpreter
     _Built built = await _build(modelSpec, initial, libFp, threadOverride);
@@ -215,7 +230,8 @@ class AdaptiveRunner {
     };
     Map<String, dynamic>? pendingDrift;
     final expectedVersion = kb.expectedLitertVersion(deviceId);
-    if (MapeKLoop.fingerprintMismatch(
+    // single_source reacts to latency only: no fingerprint check (ADR-0018 item 6).
+    if (spec.controller != 'single_source' && MapeKLoop.fingerprintMismatch(
         expectedLitertVersion: expectedVersion,
         observedLitertVersion: libFp.litertVersion,
         expectedLibSha256: kb.expectedLibSha256(deviceId),
@@ -241,7 +257,12 @@ class AdaptiveRunner {
     energy?.start();
 
     final calibration = spec.mode == 'calibration';
-    final total = calibration ? 120 : params.iterationsPerRun; // calibration: 20 warm-up + 100 measure
+    final fixedRun = calibration || factorial; // no MAPE-K loop; 20 warm-up iterations
+    final total = calibration
+        ? 120 // 20 warm-up + 100 measure
+        : factorial
+            ? 20 + params.rq1MeasureIterations
+            : params.iterationsPerRun;
     final sw = Stopwatch();
     final lo = Stopwatch();
     double? pss, bgCpu, batteryTemp;
@@ -252,22 +273,29 @@ class AdaptiveRunner {
     try {
       for (var i = 0; i < total; i++) {
         // -------- injections (outside the loop's knowledge, outside timed region)
-        if (spec.scenario == 'drift_injected' && i == params.threadDriftAt && built.config.delegate == 'cpu') {
-          final configured = built.config.threads == -1 ? 1 : built.config.threads;
-          threadOverride = configured == 1 ? 4 : 1;
-          injection!['active'] = true;
-          injection['detail'] = 'threads $configured -> $threadOverride (all later CPU builds)';
-          final old = built;
-          built = await _build(modelSpec, old.config, libFp, threadOverride);
-          old.interpreter.close();
+        final driftInj = injections['drift'];
+        if (driftInj != null && i == driftAt) {
+          if (built.config.delegate == 'cpu') {
+            final configured = built.config.threads == -1 ? 1 : built.config.threads;
+            threadOverride = driftThreadsAfter(configured, threadsAfter: params.driftThreadsAfter);
+            driftInj['active'] = true;
+            driftInj['detail'] = 'threads $configured -> $threadOverride (all later CPU builds)';
+            final old = built;
+            built = await _build(modelSpec, old.config, libFp, threadOverride);
+            old.interpreter.close();
+          } else {
+            // thread_default drift has no effect on a non-CPU delegate; recorded, not silently dropped.
+            driftInj['detail'] = 'not applied: delegate ${built.config.delegate}';
+          }
         }
-        if (spec.scenario == 'background_load') {
-          if (i == params.bgWindowStart) {
+        final loadInj = injections['load'];
+        if (loadInj != null) {
+          if (i == loadStart) {
             await PlatformBridge.startStress(params.stressThreads);
-            injection!['active'] = true;
-          } else if (i == params.bgWindowEnd) {
+            loadInj['active'] = true;
+          } else if (i == loadEnd) {
             await PlatformBridge.stopStress();
-            injection!['active'] = false;
+            loadInj['active'] = false;
           }
         }
 
@@ -319,7 +347,7 @@ class AdaptiveRunner {
           postprocessMs: (t3 - t2) / 1000.0,
           endToEndMs: t3 / 1000.0,
         );
-        final outcome = calibration
+        final outcome = fixedRun
             ? const StepOutcome()
             : loop.step(i, sample, pssMb: pss, thermalStatus: thermal, bgCpuPct: bgCpu);
         Decision? decision = outcome.decision;
@@ -355,7 +383,7 @@ class AdaptiveRunner {
         }
 
         writer.add({
-          'phase': calibration && i < 20 ? 'warmup' : 'measure',
+          'phase': fixedRun && i < 20 ? 'warmup' : 'measure',
           'iteration': i,
           'input_index': idx,
           'status': 'ok',
@@ -381,7 +409,10 @@ class AdaptiveRunner {
           'output_digest': digest,
           'adaptation_event': pendingEvent,
           'drift_detected_at': pendingDrift,
-          'injection': injection == null ? null : Map<String, dynamic>.from(injection),
+          // 1.2 single injection (legacy analysis) + 1.3 list, one entry per active factor
+          'injection': injections.length == 1 ? Map<String, dynamic>.from(injections.values.single) : null,
+          'injections': [for (final v in injections.values) Map<String, dynamic>.from(v)],
+          'requirement_violated': bound == null ? null : sample.endToEndMs > bound,
           'runtime_fingerprint': fp.toJson(),
         });
         pendingEvent = null;
@@ -414,7 +445,7 @@ class AdaptiveRunner {
       }
     } finally {
       energy?.stop();
-      if (spec.scenario == 'background_load') await PlatformBridge.stopStress();
+      if (factors.load) await PlatformBridge.stopStress();
       built.interpreter.close();
     }
     final f = await writer.flush();

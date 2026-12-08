@@ -30,6 +30,7 @@ const Map<String, num> devDefaults = {
   'memory_cap_mib': 400,
   'accuracy_guard_min_agreement_pct': 90,
   'stress_threads': 2,
+  'measure_iterations': 100,
 };
 
 List<String> unresolvedParameters(Object? node, [String prefix = '']) {
@@ -47,7 +48,7 @@ List<String> unresolvedParameters(Object? node, [String prefix = '']) {
 }
 
 class AdaptiveParams {
-  final String protocolVersion; // "1.0.0" or "1.0.0-dev"
+  final String protocolVersion; // e.g. "2.0.0" or "2.0.0-dev"
   final bool dev;
   final SelectorParams selector;
   final DetectorParams detector;
@@ -57,6 +58,15 @@ class AdaptiveParams {
   final int stressThreads;
   final int? bgWindowStart, bgWindowEnd;
   final int? threadDriftAt;
+
+  /// `factors.drift.variants.thread_default.threads_after` (null: 1 → 4, otherwise → 1).
+  final int? driftThreadsAfter;
+
+  /// P2-RQ1 factorial runs: measured iterations after the 20 warm-up iterations (`rq1.measure_iterations`).
+  final int rq1MeasureIterations;
+
+  /// Requirement bound per model (`requirement.p95_bound_ms`), ms; empty while TBD.
+  final Map<String, double> p95BoundMs;
   final int pssEveryN, thermalEveryN, bgCpuEveryN;
   final int energySampleMs;
 
@@ -76,6 +86,9 @@ class AdaptiveParams {
     required this.bgWindowStart,
     required this.bgWindowEnd,
     required this.threadDriftAt,
+    this.driftThreadsAfter,
+    this.rq1MeasureIterations = 100,
+    this.p95BoundMs = const {},
     required this.pssEveryN,
     required this.thermalEveryN,
     required this.bgCpuEveryN,
@@ -83,6 +96,9 @@ class AdaptiveParams {
     this.idleBaselineSeconds = 600,
     required this.campaign,
   });
+
+  /// Requirement bound for [modelId] in ms, or null while it is not fixed (TBD).
+  double? requirementBoundMs(String modelId) => p95BoundMs[modelId];
 
   /// best_static config id for (device, model), from the calibration sweep.
   String? bestStatic(String deviceId, String modelId) =>
@@ -117,10 +133,18 @@ class AdaptiveParams {
     final drift = proto['drift_detection'] as Map<String, dynamic>?;
     final constraints = (proto['config_space'] as Map?)?['constraints'] as Map<String, dynamic>?;
     final evaluation = proto['evaluation'] as Map<String, dynamic>?;
+    // 2.0.0 `factors` (ADR-0018); 1.0.0 `scenarios` kept as fallback for older protocol files.
+    final factors = proto['factors'] as Map<String, dynamic>?;
     final scenarios = proto['scenarios'] as Map<String, dynamic>?;
-    final bg = scenarios?['background_load'] as Map<String, dynamic>?;
-    final window = bg?['window'] as Map<String, dynamic>?;
-    final inj = ((scenarios?['drift_injected'] as Map?)?['injections'] as Map?)?['thread_default'] as Map?;
+    final bg = (factors?['load'] ?? scenarios?['background_load']) as Map<String, dynamic>?;
+    final onset = factors?['onset'] as Map<String, dynamic>?;
+    final window = (onset?['load_window_rq2_rq3'] ?? bg?['window']) as Map<String, dynamic>?;
+    final inj = (onset?['rq2_rq3'] ??
+        ((scenarios?['drift_injected'] as Map?)?['injections'] as Map?)?['thread_default']) as Map?;
+    final threadsAfter =
+        ((((factors?['drift'] as Map?)?['variants'] as Map?)?['thread_default'] as Map?)?['threads_after'] as num?)?.toInt();
+    final rq1 = proto['rq1'] as Map<String, dynamic>?;
+    final bounds = (proto['requirement'] as Map?)?['p95_bound_ms'];
     final monitor = proto['monitor'] as Map<String, dynamic>?;
     final energy = proto['energy'] as Map<String, dynamic>?;
     final iterations = p(evaluation, 'iterations_per_run').toInt();
@@ -150,6 +174,11 @@ class AdaptiveParams {
       bgWindowStart: (window?['start_iteration'] as num?)?.toInt() ?? (dev ? iterations ~/ 3 : null),
       bgWindowEnd: (window?['end_iteration'] as num?)?.toInt() ?? (dev ? 2 * iterations ~/ 3 : null),
       threadDriftAt: (inj?['at_iteration'] as num?)?.toInt() ?? (dev ? iterations ~/ 3 : null),
+      driftThreadsAfter: threadsAfter,
+      rq1MeasureIterations: p(rq1, 'measure_iterations').toInt(),
+      p95BoundMs: bounds is Map
+          ? {for (final e in bounds.entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()}
+          : const {},
       pssEveryN: (monitor?['pss_every_n_iterations'] as num?)?.toInt() ?? 10,
       thermalEveryN: (monitor?['thermal_every_n_iterations'] as num?)?.toInt() ?? 10,
       bgCpuEveryN: (monitor?['bg_cpu_every_n_iterations'] as num?)?.toInt() ?? 10,

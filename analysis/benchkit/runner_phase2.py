@@ -5,7 +5,9 @@ Runs the adaptive-mode Flutter app (``lib/main_adaptive.dart``) once per cell, f
 
 * ``run`` mode: every controller × scenario cell of one session, in a seeded shuffled order
   (``evaluation.order_seed_base + session``) with a cool-down between cells.
-* ``calibration`` mode: every requested ``config_id`` × calibration scenario.
+* ``calibration`` mode: every requested ``config_id`` × calibration cell.
+* ``factorial`` mode (P2-RQ1, ADR-0018): every requested ``config_id`` × factor cell (``rq1.cells``), fixed
+  configuration, no loop, in a seeded shuffled order (``rq1.order_seed_base + session``).
 
 Energy runs and the idle baseline are NOT orchestrated: they need the USB cable unplugged and no
 wireless ADB (ADR-0014). Launch them by hand (EXP-003 §4), then use ``pull`` to collect the files.
@@ -14,7 +16,7 @@ Raw data are append-only (CLAUDE.md rule 2): a pulled file never overwrites a fi
 ``data/raw``. Identical files are skipped; a different file with the same name is kept aside in
 ``.conflicts/`` and reported.
 
-Dev runs (``--dev``) stamp ``protocol_version`` ``1.0.0-dev`` and go to ``data/raw/phase2/dev/``,
+Dev runs (``--dev``) stamp ``protocol_version`` ``<version>-dev`` and go to ``data/raw/phase2/dev/``,
 so they can never be pooled with the campaign (CLAUDE.md rule 6).
 """
 
@@ -33,7 +35,7 @@ from pathlib import Path
 from . import PHASE2_RAW_DIR, REPO_ROOT
 from .protocol import load_adaptive_protocol
 from .runner import FLUTTER_ACT, FLUTTER_PKG, find_adb, preflight_check, run_adb
-from .validate import is_phase2_name, load_validator, validate_file
+from .validate import LEGACY_SCENARIO_FACTORS, is_phase2_name, load_validator, scenario_factor_set, validate_file
 
 ADAPTIVE_APK = REPO_ROOT / "apps" / "flutter_bench" / "build" / "app" / "outputs" / "flutter-apk" / "app-release-adaptive.apk"
 DEVICE_RESULTS_DIR = f"/sdcard/Android/data/{FLUTTER_PKG}/files/results_phase2"
@@ -44,15 +46,15 @@ ORDER_LOG_DIR = REPO_ROOT / "experiments" / "logs"
 class Cell:
     """One app launch."""
 
-    mode: str  # run | calibration
+    mode: str  # run | calibration | factorial
     model: str
-    controller: str  # run: default|best_static|adaptive|oracle; calibration: fixed
-    scenario: str  # run: steady|drift_injected|...; calibration: calibration|background_load|thermal
+    controller: str  # run: default|best_static|single_source|interaction_aware|oracle; calibration/factorial: fixed
+    scenario: str  # factor cell (steady|drift|heat|load|drift+heat|...); calibration: calibration|heat|load
     config_id: str | None = None
 
     @property
     def label(self) -> str:
-        what = self.config_id if self.mode == "calibration" else self.controller
+        what = self.config_id if self.mode in ("calibration", "factorial") else self.controller
         return f"{self.model}:{what}/{self.scenario}"
 
 
@@ -87,6 +89,27 @@ def calibration_cells(models: list[str], config_ids: list[str], scenarios: list[
              for m in models for cid in config_ids for s in scenarios]
     random.Random(seed_base + session).shuffle(cells)
     return cells
+
+
+def factorial_cells(models: list[str], config_ids: list[str], cells: list[str], session: int,
+                    seed_base: int) -> list[Cell]:
+    """P2-RQ1: config_id × factor cell launches for one session, shuffled with ``seed_base + session``."""
+    bad = [c for c in cells if scenario_factor_set(c) is None or c in LEGACY_SCENARIO_FACTORS and c != "steady"]
+    if bad:
+        raise ValueError(f"not factor cells: {bad} (protocol-adaptive.yaml cells)")
+    out = [Cell("factorial", m, "fixed", c, cid) for m in models for cid in config_ids for c in cells]
+    random.Random(seed_base + session).shuffle(out)
+    return out
+
+
+def protocol_cells(proto: dict, which: str) -> list[str]:
+    """Resolve ``required`` / ``all`` (required + optional) / an explicit list from the protocol's ``cells``."""
+    cells = proto.get("cells", {})
+    if which == "required":
+        return list(cells.get("required", []))
+    if which == "all":
+        return list(cells.get("required", [])) + list(cells.get("optional", []))
+    raise ValueError(f"unknown cell set {which!r}")
 
 
 def launch_args(cell: Cell, session: int, *, dev: bool) -> list[str]:
@@ -257,13 +280,25 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
     seed_base = int(ev.get("order_seed_base", 20270101))
     cooldown = float(ev.get("cooldown_seconds", 60) if cooldown_s is None else cooldown_s)
     if mode == "run":
-        cells = evaluation_cells(models, controllers or list(ev["controllers"]), scenarios or list(ev["scenarios"]),
+        ev_cells = ev.get("cells", "required")
+        cells = evaluation_cells(models, controllers or list(ev["controllers"]),
+                                 scenarios or (protocol_cells(proto, ev_cells) if isinstance(ev_cells, str) else list(ev_cells)),
                                  session, seed_base)
+    elif mode == "factorial":
+        if not config_ids:
+            raise ValueError("factorial needs --config-ids (protocol rq1.configs)")
+        r1 = proto.get("rq1", {})
+        r1_cells = r1.get("cells", "required")
+        cells = factorial_cells(models, config_ids,
+                                scenarios or (protocol_cells(proto, r1_cells) if isinstance(r1_cells, str) else list(r1_cells)),
+                                session, int(r1.get("order_seed_base", seed_base)))
+        cooldown = float(r1.get("cooldown_seconds", 60) if cooldown_s is None else cooldown_s)
     elif mode == "calibration":
         if not config_ids:
             raise ValueError("calibration needs --config-ids")
         cal = proto.get("calibration", {})
-        cells = calibration_cells(models, config_ids, scenarios or list(cal["scenarios"]), session, seed_base)
+        cells = calibration_cells(models, config_ids, scenarios or list(cal.get("cells") or cal["scenarios"]),
+                                  session, seed_base)
     else:
         raise ValueError(f"unknown mode {mode!r}")
 

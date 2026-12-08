@@ -79,7 +79,7 @@ extension (ADR required).
 
 ---
 
-## 7. Adaptive mode (Phase 2, protocol-adaptive v1.0.0, schema 1.2; ADR-0011..0014)
+## 7. Adaptive mode (Phase 2, protocol-adaptive v2.0.0, schema 1.3; ADR-0011..0014, ADR-0018)
 
 §1–§6 define **benchmark mode** and stay unchanged. Adaptive mode is a separate entry point in the
 Flutter app only. The native app is the **reference** for the native pre-processing path and is not
@@ -132,15 +132,24 @@ run:     for i in 0 ..< iterations_per_run:
   logged in `injection`, and never signalled to the loop.
 
 ### 7.4 Output
-- Schema 1.2 records (`schema_version: "1.2"`, `protocol_version: "1.0.0"`), JSONL.
-- File name: `<YYYYMMDD>_flutter_<model>_<controller>_<scenario>_s<NN>.jsonl`; calibration sweep:
-  `<YYYYMMDD>_flutter_<model>_<config_id>_calibration_s<NN>.jsonl`; idle-app energy baseline
-  (ADR-0014): `<YYYYMMDD>_flutter_<model>_<config_id>_idle_s<NN>.jsonl`.
+- Schema 1.3 records (`schema_version: "1.3"`, `protocol_version: "2.0.0"`), JSONL (ADR-0018). 1.0.0-dev
+  files written with schema 1.2 stay valid but are never analysed with 2.x data.
+- Every record carries `scenario` (the factor cell: `steady`, `drift`, `heat`, `load`, `drift+heat`,
+  `drift+load`, `heat+load`, optional `drift+heat+load`; factors always in the order drift, heat, load),
+  `scenario_factors` (`{drift, heat, load}` booleans, must agree with `scenario`), `injections` (one entry per
+  active factor) and `requirement_bound_ms` (null while TBD) with `requirement_violated` per inference.
+- File name: `<YYYYMMDD>_flutter_<model>_<controller>_<cell>_s<NN>.jsonl`; calibration sweep:
+  `<YYYYMMDD>_flutter_<model>_<config_id>_calibration[-<heat|load>]_s<NN>.jsonl`; P2-RQ1 factorial run
+  (`--es mode factorial`, fixed configuration, no loop, 20 warm-up + `rq1.measure_iterations`, every factor
+  active from iteration 0): `<YYYYMMDD>_flutter_<model>_<config_id>_factorial-<cell>_s<NN>.jsonl`;
+  idle-app energy baseline (ADR-0014): `<YYYYMMDD>_flutter_<model>_<config_id>_idle_s<NN>.jsonl`.
+- Drift factor (`thread_default`) on a non-CPU configuration cannot change anything: the app records the
+  injection with `active: false` and `detail: "not applied: delegate gpu"` instead of dropping it.
 - Idle baseline (`--es mode idle`): the model is loaded in the given `config_id`, no inference runs,
   and the battery is sampled for `energy.idle_baseline_seconds`. Records have `phase: idle`,
   `controller: fixed`, `scenario: steady`.
 - Raw path: `data/raw/phase2/<campaign>/<device_id>/` (ADR-0011); dev runs (`protocol_version`
-  `1.0.0-dev`) go to `data/raw/phase2/dev/<device_id>/` and are never analysed with campaign data.
+  `<version>-dev`) go to `data/raw/phase2/dev/<device_id>/` and are never analysed with campaign data.
 
 ### 7.5 Adaptive-mode parity checklist (record in the EXP log)
 - [ ] Native pre-processing parity test passes (tensor tolerance + digests) on this device

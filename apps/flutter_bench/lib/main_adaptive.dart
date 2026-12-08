@@ -2,8 +2,10 @@
 //
 // Build:  flutter build apk --release -t lib/main_adaptive.dart
 // Launch: adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity \
-//           --es mode run --es model efficientdet_lite0 --es controller adaptive --es scenario steady \
+//           --es mode run --es model efficientdet_lite0 --es controller interaction_aware --es scenario steady \
 //           --ei session 1 --ez autorun true [--ez energy true] [--ez dev true]
+//   P2-RQ1 factorial (fixed config, factor cell; ADR-0018):
+//           --es mode factorial --es controller fixed --es config_id cpu4_fp32_dart --es scenario drift+heat
 //   calibration: --es mode calibration --es controller fixed --es config_id cpu4_fp32_native --es scenario calibration
 //   idle energy baseline (unplugged): --es mode idle --es controller fixed --es scenario steady --es config_id cpudef_fp32_dart
 import 'package:flutter/material.dart';
@@ -57,7 +59,7 @@ class _AdaptivePageState extends State<AdaptivePage> {
       final spec = RunSpec(
         mode: x['mode'] as String? ?? 'run',
         modelId: x['model'] as String? ?? 'efficientdet_lite0',
-        controller: x['controller'] as String? ?? 'adaptive',
+        controller: x['controller'] as String? ?? 'interaction_aware',
         scenario: x['scenario'] as String? ?? 'steady',
         configId: x['config_id'] as String?,
         session: (x['session'] as int?) ?? 1,

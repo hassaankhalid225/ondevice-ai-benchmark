@@ -69,7 +69,7 @@ def test_v12_requires_phase2_fields(missing):
     ("scenario", "network"),
     ("preprocess_path", "gpu"),
     ("threads", 0),
-    ("schema_version", "1.3"),
+    ("schema_version", "1.4"),
     ("adaptation_event", {"from_config": None, "to_config": "gpu_fp32_dart", "reason": "whim"}),
     ("adaptation_event", {"to_config": "gpu_fp32_dart", "reason": "explore"}),
     ("runtime_fingerprint", {"litert_version": "2.20.0", "lib_sha256": "xyz"}),
@@ -125,10 +125,14 @@ def test_adaptive_protocol_matches_schema():
 
     proto = load_adaptive_protocol()
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["properties"]
-    assert proto["version"].startswith("1.") and is_phase2(proto["version"]) and not is_phase2("0.3.0")
+    assert proto["version"].startswith("2.") and is_phase2(proto["version"]) and not is_phase2("0.3.0")
     assert proto["config_space"]["config_id_pattern"] == schema["config_id"]["pattern"]
-    assert set(proto["controllers"]) == set(schema["controller"]["enum"])
-    assert set(proto["scenarios"]) | {"calibration"} == set(schema["scenario"]["enum"])
+    # schema keeps the 1.0.0 id `adaptive` (= interaction_aware) so 1.2 records stay valid
+    assert set(schema["controller"]["enum"]) - set(proto["controllers"]) == {"adaptive"}
+    legacy, cell = schema["scenario"]["anyOf"]
+    cells = proto["cells"]["required"] + proto["cells"]["optional"]
+    assert all(re.fullmatch(cell["pattern"].strip("^$"), c) or c in legacy["enum"] for c in cells)
+    assert proto["cells"]["naming_pattern"].replace("(?:", "(") == "^(steady|" + cell["pattern"][2:]
     assert re.match(schema["config_id"]["pattern"], proto["controllers"]["default"]["config_id"])
 
 

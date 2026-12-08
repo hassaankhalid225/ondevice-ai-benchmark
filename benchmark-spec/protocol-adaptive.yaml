@@ -1,27 +1,56 @@
-# Phase 2 machine-readable protocol: self-adaptive extension (ADR-0011..0014).
+# Phase 2 machine-readable protocol: self-adaptive extension (ADR-0011..0014, ADR-0016, ADR-0018).
 # Phase 1 protocol (benchmark-spec/protocol.yaml v0.3.0) is FROZEN and unchanged.
 # Any change → new ADR + bump `version` (semver: MAJOR = incomparable data, MINOR = new configs/scenarios, PATCH = clarifications).
 #
 # Values marked `null  # TBD` are pre-registration parameters: the author fixes them (dated, in an ADR)
 # BEFORE the campaign. The app's campaign mode and `benchkit` refuse to run while any is null.
-version: "1.0.0"
+#
+# 2.0.0 (ADR-0018): research questions P2-RQ1..P2-RQ3 (phenomenon → diagnosis → adaptation); factorial
+# uncertainty factors (drift, heat, load) replace the four 1.0.0 scenarios; p95 requirement bound per model;
+# controllers single_source and interaction_aware (1.0.0 `adaptive` = interaction_aware); official pretrained
+# models and real images (ADR-0016). MAJOR bump: 1.0.0(-dev) data is never pooled with 2.x data.
+version: "2.0.0"
 protocol_id: adaptive
 status: draft                                   # draft → frozen (set when all TBDs are fixed; ADR)
 phase1_protocol: { file: protocol.yaml, version: "0.3.0", pooling: forbidden }
+previous_versions: { "1.0.0": "draft, never frozen; only dev data exists (protocol_version 1.0.0-dev), never analysed with 2.x" }
 
 platform: flutter                               # adaptive mode exists only in the Flutter app
 reference_platform: android_native              # reference implementation for the native pre-processing path (parity)
 
-models:                                         # ids must exist in models/manifest.yaml (same bytes as Phase 1)
-  - mobilenetv3_large
-  - efficientdet_lite0
-  - mobilebert_qa
+models:                                         # ids must exist in models/manifest-phase2.yaml (official pretrained, ADR-0016)
+  - null                                        # TBD: classification id (MobileNetV3-Large, ImageNet weights)
+  - null                                        # TBD: detection id (EfficientDet-Lite0, official; precision decision open)
+  # QA (MobileBERT-SQuAD, fp32 only) optional: docs/phase2/model-candidates.md
+
+inputs:                                         # real images (ADR-0016); synthetic inputs are not used in Phase 2
+  vision:
+    source: coco_val2017
+    selection_rule: null                        # TBD: e.g. first 50 image ids (ascending) with >= 1 annotated object
+    count: null                                 # TBD (e.g. 50)
+    manifest: models/inputs-phase2.yaml         # per image: COCO id, file name, URL, licence id + name, SHA-256
+    cycle: "input_index = iteration mod count, same order on every run"
 
 runtime:
   name: litert
   plugin: tflite_flutter
   plugin_version: "0.12.1"
   expected_litert_version: "2.20.0"             # baseline build; verified at runtime by the fingerprint (ADR-0013)
+
+# ---------------------------------------------------------------- uncertainty sources (ADR-0018 item 1)
+uncertainty_sources:
+  U1: { name: dependency_drift, kind: epistemic, description: "resolved LiteRT version, thread defaults or delegate availability differ from what was declared; introduced at build time, visible at runtime" }
+  U2: { name: device_heterogeneity, kind: epistemic, description: "SoC, GPU driver, vendor NNAPI; the device factor" }
+  U3: { name: runtime_environment, kind: aleatory, description: "thermal state, background load, memory pressure" }
+  U4: { name: knowledge_model_error, kind: epistemic, description: "profiles learned on some devices transfer imperfectly" }
+  U5: { name: monitoring_noise, kind: aleatory, description: "timer resolution, observer overhead" }
+
+# ---------------------------------------------------------------- requirement (confluence point, ADR-0018 item 2)
+requirement:
+  metric: end_to_end_ms
+  statistic: p95                                # per session; violation of a cell = bootstrap 95 % CI lower limit of the session p95s above the bound
+  p95_bound_ms: null                            # TBD: map model_id → bound in ms, or set bound_rule instead
+  bound_rule: null                              # TBD alternative: e.g. "1.5 x median steady session p95 of best_static, per device x model" (fixed from a pilot, before the campaign)
 
 # ---------------------------------------------------------------- configuration space (ADR-0012)
 config_space:
@@ -38,31 +67,47 @@ config_space:
     memory_cap_mib: null                        # TBD: hard PSS cap for any configuration
     accuracy_guard_min_agreement_pct: null      # TBD: int8 output_digest agreement with fp32 on calibration inputs
 
-# ---------------------------------------------------------------- controllers
+# ---------------------------------------------------------------- controllers (ADR-0018 item 6)
 controllers:
-  fixed:        { description: "one configuration held constant; used only in the calibration sweep" }
-  default:      { config_id: cpudef_fp32_dart, description: "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32, Dart pre-processing" }
-  best_static:  { source: calibration_sweep, rule: "lowest median end_to_end_ms in the steady scenario per device × model, subject to constraints" }
-  adaptive:     { description: "MAPE-K loop (ADR-0012), drift detection (ADR-0013)" }
-  oracle:       { source: calibration_sweep, rule: "best feasible configuration for each scenario phase, switched on the known scenario timeline; upper bound, not deployable" }
+  fixed:             { description: "one configuration held constant; calibration sweep and the P2-RQ1 factorial runs (no loop)" }
+  default:           { config_id: cpudef_fp32_dart, description: "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32, Dart pre-processing" }
+  best_static:       { source: calibration_sweep, rule: "lowest median end_to_end_ms in the steady cell per device × model, subject to constraints" }
+  single_source:     { description: "MAPE-K loop that reacts to latency only: no fingerprint check, no envelope, no attribution (baseline for P2-RQ3)" }
+  interaction_aware: { description: "full loop: fingerprint check, per-stage envelope, attribution to U1/U3/U4/U5 (ADR-0012, ADR-0013, ADR-0018); 1.0.0 id `adaptive`" }
+  oracle:            { source: calibration_sweep, rule: "best feasible configuration for each factor cell and phase, switched on the known onset timeline; upper bound, not deployable" }
 
-# ---------------------------------------------------------------- scenarios
-scenarios:
-  steady:
-    description: "no perturbation"
-  drift_injected:
-    description: "dependency drift injected without informing the loop (ADR-0013)"
-    injections:
-      thread_default:  { at_iteration: null, detail: "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint unchanged at start" }   # TBD
-      runtime_version: { at_iteration: 0, detail: "app built with the drift flavor linking a different LiteRT build; visible to the start-up fingerprint" }
-  background_load:
-    description: "CPU stressor in a separate app process (:stress), fixed thread count, on during a window"
-    stress_threads: null                        # TBD
-    window: { start_iteration: null, end_iteration: null }   # TBD
-  thermal:
-    description: "device pre-heated before the run; thermal_status logged per iteration"
-    preheat_until_status: moderate
+# ---------------------------------------------------------------- uncertainty factors (P2-RQ1 factorial, ADR-0018 item 3)
+# Each factor is {off, on}. A cell is the set of active factors, named by the factor names in the fixed order
+# drift, heat, load joined with "+" ("steady" = none). Records store `scenario` = cell name and
+# `scenario_factors` = {drift, heat, load} booleans; `injections` lists one entry per active factor.
+factors:
+  order: [drift, heat, load]
+  drift:
+    source: U1
+    method: null                                # TBD: thread_default | runtime_version (per delegate; see variants)
+    variants:
+      thread_default:  { threads_after: null, detail: "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint threads_observed changes, version does not" }   # TBD
+      runtime_version: { detail: "drift build flavor links a different LiteRT build; visible to the start-up fingerprint (onset = 0)" }
+  heat:
+    source: U3
+    method: preheat                             # CPU burn in the :stress process until the target, then the run starts
+    target_thermal_status: moderate             # API >= 29 (PowerManager thermal status)
+    target_battery_temp_c: null                 # TBD: proxy on API < 29 (no thermal-status API; ADR-0017, EXP-003 §9 item 8)
     preheat_max_seconds: 900
+    reheat_between_sessions: true
+  load:
+    source: U3
+    method: stress_process                      # CPU stressor in a separate app process (:stress), fixed thread count
+    stress_threads: null                        # TBD
+  onset:
+    rq1: { at_measure_iteration: 0 }            # factors active for the whole measure phase (steady-state effect)
+    rq2_rq3: { at_iteration: null }             # TBD: onset inside an evaluation run (ground truth for detection delay)
+    load_window_rq2_rq3: { start_iteration: null, end_iteration: null }   # TBD
+
+cells:
+  required: [steady, drift, heat, load, drift+heat, drift+load, heat+load]
+  optional: [drift+heat+load]                   # only 3-way cell; run only if time allows (pairs-first pruning)
+  naming_pattern: "^(steady|drift(\\+heat)?(\\+load)?|heat(\\+load)?|load)$"
 
 # ---------------------------------------------------------------- run structure
 calibration:                                    # offline sweep → knowledge base, best_static, oracle (ADR-0012)
@@ -70,18 +115,32 @@ calibration:                                    # offline sweep → knowledge ba
   warmup_iterations: 20
   measure_iterations: 100
   sessions: 3                                   # calibration sessions are never reused as evaluation sessions
-  scenarios: [steady, background_load, thermal] # oracle needs the best config under each condition
+  cells: [steady, heat, load]                   # oracle needs the best config under each condition
 
-evaluation:
-  controllers: [default, best_static, adaptive, oracle]
-  scenarios: [steady, drift_injected, background_load, thermal]
-  iterations_per_run: null                      # TBD: inferences per (controller, scenario) run, e.g. 1000
+rq1:                                            # P2-RQ1 phenomenon: fixed configurations × factor cells, no loop
+  controller: fixed
+  configs: null                                 # TBD: list of config_ids per model (e.g. default + best_static + one gpu config), fixed before the campaign
+  cells: required                               # + optional if time allows
+  warmup_iterations: 20
+  measure_iterations: null                      # TBD (e.g. 200; p95 needs >= 100 per session)
+  sessions_per_cell: null                       # TBD (Phase 1 used 8; ADR-0007)
+  order: "cells shuffled per session with seed order_seed_base + session; configs in the cell shuffled with the same seed"
+  order_seed_base: 20270201
+  cooldown_seconds: 60
+  max_thermal_status_to_start: light            # except cells with heat
+  device_charging: true
+  baseline_cell: steady                         # = re-measured Phase 1 baseline with official models and real images
+
+evaluation:                                     # P2-RQ2 (diagnosis) and P2-RQ3 (adaptation)
+  controllers: [default, best_static, single_source, interaction_aware, oracle]
+  cells: required
+  iterations_per_run: null                      # TBD: inferences per (controller, cell) run, e.g. 1000
   warmup_rule: "no iterations discarded in adaptive evaluation runs (start-up adaptation is part of the result); stage-time summaries also reported for the last 50% of each run"
   sessions_per_cell: 8                          # same as Phase 1 (ADR-0007)
-  order: "controllers × scenarios shuffled per session with seed order_seed_base + session; scenario blocks alternate first controller across sessions"
+  order: "controllers × cells shuffled per session with seed order_seed_base + session; cell blocks alternate first controller across sessions"
   order_seed_base: 20270101
   cooldown_seconds: 60
-  max_thermal_status_to_start: light            # except the thermal scenario
+  max_thermal_status_to_start: light            # except cells with heat
   device_charging: true                         # latency runs plugged; energy runs separate (below)
 
 # ---------------------------------------------------------------- MAPE-K parameters (ADR-0012, ADR-0013)
@@ -104,9 +163,23 @@ drift_detection:
   stages: [preprocess, ffi_marshal, kernel, postprocess, end_to_end]
   delta: null                                   # TBD: calibrated on steady traces
   lambda: null                                  # TBD: calibrated for target false-alarm rate
-  target_false_alarms_per_1000: null            # TBD (H-A2)
+  target_false_alarms_per_1000: null            # TBD (H-P2.2c)
   grace_iterations: null                        # TBD: after a switch or alarm
   offline_alternative: cusum                    # sensitivity analysis only
+
+analyze:                                        # P2-RQ2 order (ADR-0018 item 5)
+  steps: [fingerprint, envelope, attribution]
+  envelope:                                     # admissible deviation of windowed per-stage residuals from the knowledge base
+    window_iterations: null                     # TBD
+    width_log_ratio: null                       # TBD: per stage, |log(observed/expected)| above which a stage violates
+  attribution_labels: [U1, U3_thermal, U3_load, U4, U5]
+  observable_surrogates:
+    U1: "runtime_fingerprint (litert_version, lib_sha256, threads_observed, available delegates)"
+    U3_thermal: "thermal_status (API >= 29) or battery_temp_c (API < 29)"
+    U3_load: "bg_cpu_pct where /proc/stat is readable, else process cpu/wall ratio (Android 9 limitation, ADR-0018)"
+  accuracy_metric: "set-valued match of attributed sources vs injected factor set, macro-averaged over cells"
+  min_attribution_accuracy_pct: null            # TBD (H-P2.2b)
+  max_detection_delay_iterations: null          # TBD (H-P2.2c, K)
 
 # ---------------------------------------------------------------- energy (ADR-0014)
 energy:
@@ -120,7 +193,7 @@ energy:
   battery_window_pct: [50, 90]
 
 exclusion:
-  thermal_status_at_or_above: severe            # not applied in the thermal scenario, where status is the condition
+  thermal_status_at_or_above: severe            # not applied in cells with heat, where temperature is the condition
 
 analysis:                                       # same standards as Phase 1 (ADR-0005, ADR-0007)
   unit_of_analysis: session_median
@@ -132,3 +205,7 @@ analysis:                                       # same standards as Phase 1 (ADR
     min_abs_cliffs_delta: 0.33
     median_ratio_band: [0.95, 1.05]
   equivalence: { method: tost, band: [0.95, 1.05] }
+  rq1:                                          # ADR-0018 item 4
+    interaction_contrast: "I = log m(AB) - log m(A) - log m(B) + log m(steady), m = median of session medians of end_to_end_ms; bootstrap CI over sessions"
+    relevant_interaction: "pair cell violates the requirement while neither single-factor cell does (violation: bootstrap CI lower limit of session p95 above the bound)"
+    best_config_change: "best (lowest median) config in a cell differs from the one in steady"
