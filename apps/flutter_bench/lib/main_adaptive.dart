@@ -48,7 +48,7 @@ class _AdaptivePageState extends State<AdaptivePage> {
     if (x['autorun'] != true) return;
     final dev = x['dev'] == true;
     try {
-      final params = await AdaptiveParams.load(dev: dev);
+      final params = await AdaptiveParams.load(dev: dev, mode: x['mode'] as String? ?? 'run');
       KnowledgeBase kb = KnowledgeBase.empty;
       try {
         kb = KnowledgeBase.fromJsonString(await rootBundle.loadString('assets/kb/knowledge_base.json'));

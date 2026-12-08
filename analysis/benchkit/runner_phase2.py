@@ -6,8 +6,11 @@ Runs the adaptive-mode Flutter app (``lib/main_adaptive.dart``) once per cell, f
 * ``run`` mode: every controller × scenario cell of one session, in a seeded shuffled order
   (``evaluation.order_seed_base + session``) with a cool-down between cells.
 * ``calibration`` mode: every requested ``config_id`` × calibration cell.
-* ``factorial`` mode (P2-RQ1, ADR-0018): every requested ``config_id`` × factor cell (``rq1.cells``), fixed
-  configuration, no loop, in a seeded shuffled order (``rq1.order_seed_base + session``).
+* ``factorial`` mode (P2-RQ1, ADR-0018, ADR-0019): every ``config_id`` (``rq1.configs`` per model, or
+  ``--config-ids``) × factor cell (``rq1.cells``), fixed configuration, no loop. Model × cell blocks in a seeded
+  shuffled order (``rq1.order_seed_base + session``), configurations shuffled inside each block, and blocks with
+  heat after all other blocks (thermal carry-over). Before every non-heat run the battery must be at or below
+  ``rq1.start_gate.max_battery_temp_c``; heat runs skip the cool-down (their preheat sets the state).
 
 Energy runs and the idle baseline are NOT orchestrated: they need the USB cable unplugged and no
 wireless ADB (ADR-0014). Launch them by hand (EXP-003 §4), then use ``pull`` to collect the files.
@@ -91,15 +94,64 @@ def calibration_cells(models: list[str], config_ids: list[str], scenarios: list[
     return cells
 
 
-def factorial_cells(models: list[str], config_ids: list[str], cells: list[str], session: int,
-                    seed_base: int) -> list[Cell]:
-    """P2-RQ1: config_id × factor cell launches for one session, shuffled with ``seed_base + session``."""
+def is_heat(cell: Cell) -> bool:
+    return "heat" in (scenario_factor_set(cell.scenario) or set())
+
+
+def factorial_cells(models: list[str], config_ids: list[str] | dict[str, list[str]], cells: list[str],
+                    session: int, seed_base: int, *, heat_last: bool = True) -> list[Cell]:
+    """P2-RQ1 launches for one session (ADR-0019): model × cell blocks shuffled with ``seed_base + session``,
+    configurations shuffled inside each block with the same generator, heat blocks last if ``heat_last``.
+
+    ``config_ids`` is one list for every model or ``rq1.configs`` ({model_id: [config_id, ...]}).
+    """
     bad = [c for c in cells if scenario_factor_set(c) is None or c in LEGACY_SCENARIO_FACTORS and c != "steady"]
     if bad:
         raise ValueError(f"not factor cells: {bad} (protocol-adaptive.yaml cells)")
-    out = [Cell("factorial", m, "fixed", c, cid) for m in models for cid in config_ids for c in cells]
-    random.Random(seed_base + session).shuffle(out)
+    per_model = config_ids if isinstance(config_ids, dict) else {m: list(config_ids) for m in models}
+    missing = [m for m in models if not per_model.get(m)]
+    if missing:
+        raise ValueError(f"no config_ids for {missing} (protocol rq1.configs or --config-ids)")
+    rng = random.Random(seed_base + session)
+    blocks = [(m, c) for m in models for c in cells]
+    rng.shuffle(blocks)
+    if heat_last:
+        heat = [b for b in blocks if "heat" in scenario_factor_set(b[1])]
+        blocks = [b for b in blocks if b not in heat] + heat
+    out: list[Cell] = []
+    for m, c in blocks:
+        cids = list(per_model[m])
+        rng.shuffle(cids)
+        out += [Cell("factorial", m, "fixed", c, cid) for cid in cids]
     return out
+
+
+def battery_temp_c(serial: str | None) -> float | None:
+    """Battery temperature from ``dumpsys battery`` (tenths of a degree C), or None if unreadable."""
+    try:
+        out = run_adb(["shell", "dumpsys", "battery"], device_serial=serial, check=False).stdout or ""
+    except Exception:  # noqa: BLE001 (gate is best effort; the app records battery_temp_c itself)
+        return None
+    for line in out.splitlines():
+        key, _, val = line.strip().partition(":")
+        if key.strip() == "temperature" and val.strip().lstrip("-").isdigit():
+            return int(val.strip()) / 10
+    return None
+
+
+def wait_until_cool(serial: str | None, max_temp_c: float, *, poll_s: float = 30, max_wait_s: float = 1800,
+                    read=battery_temp_c, sleep=time.sleep) -> tuple[float | None, float]:
+    """Wait until the battery is at or below ``max_temp_c``; returns (last temperature, seconds waited)."""
+    waited = 0.0
+    t = read(serial)
+    while t is not None and t > max_temp_c and waited < max_wait_s:
+        print(f"[GATE] battery {t:.1f} C > {max_temp_c:.1f} C; waiting {poll_s:.0f} s")
+        sleep(poll_s)
+        waited += poll_s
+        t = read(serial)
+    if t is not None and t > max_temp_c:
+        print(f"[WARN] battery still {t:.1f} C after {waited:.0f} s; starting anyway (note it in EXP-003)")
+    return t, waited
 
 
 def protocol_cells(proto: dict, which: str) -> list[str]:
@@ -279,20 +331,24 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
     ev = proto.get("evaluation", {})
     seed_base = int(ev.get("order_seed_base", 20270101))
     cooldown = float(ev.get("cooldown_seconds", 60) if cooldown_s is None else cooldown_s)
+    gate: dict = {}
     if mode == "run":
         ev_cells = ev.get("cells", "required")
         cells = evaluation_cells(models, controllers or list(ev["controllers"]),
                                  scenarios or (protocol_cells(proto, ev_cells) if isinstance(ev_cells, str) else list(ev_cells)),
                                  session, seed_base)
     elif mode == "factorial":
-        if not config_ids:
-            raise ValueError("factorial needs --config-ids (protocol rq1.configs)")
         r1 = proto.get("rq1", {})
+        cfgs = config_ids or r1.get("configs")
+        if not cfgs:
+            raise ValueError("factorial needs rq1.configs in the protocol or --config-ids")
         r1_cells = r1.get("cells", "required")
-        cells = factorial_cells(models, config_ids,
+        cells = factorial_cells(models, cfgs,
                                 scenarios or (protocol_cells(proto, r1_cells) if isinstance(r1_cells, str) else list(r1_cells)),
-                                session, int(r1.get("order_seed_base", seed_base)))
+                                session, int(r1.get("order_seed_base", seed_base)),
+                                heat_last=bool(r1.get("heat_cells_last", True)))
         cooldown = float(r1.get("cooldown_seconds", 60) if cooldown_s is None else cooldown_s)
+        gate = r1.get("start_gate") or {}
     elif mode == "calibration":
         if not config_ids:
             raise ValueError("calibration needs --config-ids")
@@ -302,7 +358,7 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
     else:
         raise ValueError(f"unknown mode {mode!r}")
 
-    order_log = write_order_log(device_id, session, mode, cells, dev=dev)
+    order_log = "not written (dry run)" if dry_run else write_order_log(device_id, session, mode, cells, dev=dev)
     print(f"Session {session} on {device_id}: {len(cells)} cells ({mode}{', DEV' if dev else ''}); order -> {order_log}")
     for i, c in enumerate(cells, 1):
         print(f"  {i:3d}. {c.label}")
@@ -316,6 +372,11 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
     new_files: list[Path] = []
     for i, cell in enumerate(cells, 1):
         print(f"\n[{i}/{len(cells)}] {cell.label}")
+        if gate.get("max_battery_temp_c") is not None and not is_heat(cell):
+            t, waited = wait_until_cool(serial, float(gate["max_battery_temp_c"]),
+                                        poll_s=float(gate.get("poll_seconds", 30)),
+                                        max_wait_s=float(gate.get("max_wait_seconds", 1800)))
+            print(f"[GATE] battery {t if t is not None else 'n/a'} C after {waited:.0f} s")
         ensure_awake_unlocked(serial)
         run_adb(["shell", "am", "force-stop", FLUTTER_PKG], device_serial=serial, check=False)
         run_adb(["logcat", "-c"], device_serial=serial, check=False)
@@ -327,7 +388,8 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
         rep = pull(device_id, serial, dev=dev)
         new_files += rep.new
         failed += len(rep.conflicts)
-        if i < len(cells) and cooldown > 0:
+        heat_next = mode == "factorial" and i < len(cells) and is_heat(cells[i])
+        if i < len(cells) and cooldown > 0 and not heat_next:
             print(f"[COOL] {cooldown:.0f} s")
             time.sleep(cooldown)
     run_adb(["shell", "am", "force-stop", FLUTTER_PKG], device_serial=serial, check=False)

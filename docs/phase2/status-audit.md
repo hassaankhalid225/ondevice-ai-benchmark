@@ -7,6 +7,14 @@ Audited against `AGENT_PROMPT_self_adaptive_extension.md` Tasks 1–8 and sectio
 2026-12-04 (ADR-0018). "Done" means the item exists and a test or command was run on it here. Nothing here has
 been run on a phone since 2026-12-02.
 
+> **Update later on 2026-12-09 (ADR-0019):** RQ1 pre-registration done under the author's delegation. Models
+> registered (`models/manifest-phase2.yaml`; EfficientDet hash verified, MobileNetV3 fp32 export and sanity check run
+> in the container), COCO input script with tests, protocol TBDs 33 → 22 (RQ1 needs only the bound and the API < 29
+> heat target, both set by dated rules from dev runs), mode-scoped TBD guard, per-device bound, battery-temperature
+> preheat, heat-last order with a battery start gate, `benchkit rq1-pilot-bounds`. Still open for RQ1: run the two
+> scripts on the author's PC, integrate the official models in both apps, parity re-check, pilot, campaign.
+> The table below is the state before this update.
+
 ## Status table
 
 | # | Item | Status | Evidence | What is missing |
@@ -80,6 +88,13 @@ shows no modified or deleted file. Added: 10 Phase 2 dev files under `data/raw/p
 three built PDFs in `paper/` (`c5a5022`). The tag `phase1-final` named in ADR-0011 was never created; the freeze
 point is `v0.3.0-multidevice` (`afaa30a`). The text corrections (ADR-0015, ADR-0016) live on `phase1-corrections`
 as the planned v0.3.1 release, not on this branch.
+
+`sha256sum -c docs/phase2/phase1-freeze.sha256` in a Linux (LF) checkout reports 5 of 604 files as FAILED
+(`data/raw/dev-infinix-x650c/20261110_{android_native,flutter}_app_baseline_fp32_cpu_s01.jsonl`,
+`paper/tables/rq{1-inference,2-e2e,3-cpu}.tex`). Their content is identical to the tag (empty `git diff`); the freeze
+hashes were taken from CRLF copies on Windows (the stored hash equals the hash of the file with CRLF line ends,
+checked 2026-12-09). Not a change to Phase 1. On Windows the check passes; a future freeze list should hash `git show
+<tag>:<path>` blobs so it does not depend on line endings.
 
 ## Docs out of date (found in this audit)
 - `docs/05-roadmap.md`: Phase 2 milestones end at the 4 Dec plan.

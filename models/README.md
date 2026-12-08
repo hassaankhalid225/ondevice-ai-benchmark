@@ -20,3 +20,13 @@ Model binaries (`*.tflite`) are not committed. This folder holds the registry
 ## Rules
 - A model file never changes under the same `id` + `variant`. New file means a new id or variant, plus an ADR.
 - Check each model's license allows redistribution before publishing the benchmark suite.
+
+## Phase 2 (ADR-0016, ADR-0019)
+Phase 2 uses official pretrained models and real COCO images; the Phase 1 stubs in `manifest.yaml` stay frozen.
+- Registry: `manifest-phase2.yaml` (sources, SHA-256, I/O). Model files go to `models/phase2/` (git-ignored).
+- Inputs: `python models/scripts/fetch_coco_inputs.py` selects 50 evaluation + 100 calibration images by the fixed
+  rule, writes them to `assets/inputs-phase2/` (git-ignored) and the committed manifest `inputs-phase2.yaml`
+  (COCO id, URLs, licence, SHA-256). `--verify` re-checks the bytes later.
+- Models: `python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration`
+  downloads and checks EfficientDet-Lite0, converts MobileNetV3-Large (fp32 and int8), runs a sanity check and
+  writes `models/phase2/export-lock.json`; copy its hashes into `manifest-phase2.yaml`.

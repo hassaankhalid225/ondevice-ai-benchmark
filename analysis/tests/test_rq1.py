@@ -118,3 +118,61 @@ def test_empty_input_gives_empty_tables():
 def test_bounds_from_protocol():
     assert rq1.bounds_from_protocol({"requirement": {"p95_bound_ms": {"a": 80, "b": None}}}) == {"a": 80.0}
     assert rq1.bounds_from_protocol({"requirement": {"p95_bound_ms": None}}) == {}
+
+
+def test_per_device_bounds_apply_per_device():
+    meds = {"steady": 60, "drift": 70, "heat": 75, "load": 65, "drift+heat": 130, "drift+load": 76, "heat+load": 81}
+    a = _records(meds)
+    b = [{**r, "device_id": "dev-other"} for r in _records({k: v * 2 for k, v in meds.items()}, seed=1)]
+    proto = {"requirement": {"p95_bound_ms": {"m": {"dev-test": 100.0, "dev-other": 200.0}}},
+             "analysis": {"bootstrap_resamples": 2000, "bootstrap_seed": 42}}
+    t = rq1.analyze_rq1(pd.DataFrame(a + b), proto)
+    cells = t["rq1_cells"].set_index(["device_id", "scenario"])
+    assert cells.loc[("dev-test", "steady"), "bound_ms"] == 100.0
+    assert cells.loc[("dev-other", "steady"), "bound_ms"] == 200.0
+    inter = t["rq1_interactions"].set_index(["device_id", "pair"])
+    # same relative headroom on both devices, so the same relevant interaction on both
+    assert inter.loc[("dev-test", "drift+heat"), "relevant_interaction"]
+    assert inter.loc[("dev-other", "drift+heat"), "relevant_interaction"]
+    # a device without a bound gets unknown flags, not False
+    proto["requirement"]["p95_bound_ms"] = {"m": {"dev-test": 100.0}}
+    t2 = rq1.analyze_rq1(pd.DataFrame(a + b), proto)
+    assert t2["rq1_cells"].set_index(["device_id", "scenario"]).loc[("dev-other", "steady"), "violated"] is None
+
+
+def test_bound_for_and_nested_protocol_bounds():
+    b = rq1.bounds_from_protocol({"requirement": {"p95_bound_ms": {"m": {"d1": 80, "d2": None}, "n": 50}}})
+    assert b == {"m": {"d1": 80.0}, "n": 50.0}
+    assert rq1.bound_for(b, "m", "d1") == 80.0
+    assert rq1.bound_for(b, "m", "d2") is None
+    assert rq1.bound_for(b, "n", "any") == 50.0
+    assert rq1.bound_for(b, "x", "d1") is None and rq1.bound_for(None, "m", "d1") is None
+
+
+def test_pilot_bounds_rule():
+    recs = _records({"steady": 100.0, "heat": 300.0}, sessions=2, config="cpudef_fp32_dart", version="2.0.0-dev")
+    recs += _records({"steady": 50.0}, sessions=1, config="cpu4_fp32_native", version="2.0.0-dev")  # not default
+    df = pd.DataFrame(recs)
+    t = rq1.pilot_bounds(df)
+    assert len(t) == 1
+    r = t.iloc[0]
+    st = df[(df["scenario"] == "steady") & (df["config_id"] == "cpudef_fp32_dart")]
+    top = st.groupby("session")["end_to_end_ms"].quantile(0.95).max()
+    assert r["pilot_p95_ms"] == pytest.approx(top) and r["pilot_sessions"] == 2
+    assert r["bound_ms"] % 5 == 0 and 1.5 * top <= r["bound_ms"] < 1.5 * top + 5
+    assert rq1.bounds_yaml_map(t) == {"m": {"dev-test": r["bound_ms"]}}
+    with pytest.raises(ValueError):
+        rq1.pilot_bounds(pd.DataFrame(recs + [{**recs[0], "protocol_version": "1.0.0-dev"}]))
+    assert rq1.pilot_bounds(pd.DataFrame()).empty
+
+
+def test_pilot_bounds_selects_the_pilot_among_other_dev_runs():
+    pilot = _records({"steady": 100.0}, sessions=1, config="cpudef_fp32_dart", version="2.0.0-dev")
+    pilot = [{**r, "session": 90} for r in pilot]
+    old = [{**r, "protocol_version": "1.0.0-dev", "session": 2}
+           for r in _records({"steady": 900.0}, sessions=1, config="cpudef_fp32_dart")]
+    other_model = [{**r, "model_id": "stub", "session": 90}
+                   for r in _records({"steady": 900.0}, sessions=1, config="cpudef_fp32_dart", version="2.0.0-dev")]
+    df = pd.DataFrame(pilot + old + other_model)
+    t = rq1.pilot_bounds(df, session=90, models=["m"], protocol_version="2.0.0-dev")
+    assert list(t["model_id"]) == ["m"] and t.iloc[0]["pilot_p95_ms"] < 200

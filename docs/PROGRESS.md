@@ -3,11 +3,11 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-09 · **Current phase:** Phase 2 (self-adaptive extension). RQs switched to the co-author's three (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). The P2-RQ1 factorial pipeline (app + benchkit) is written and tested; no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 33 TBDs) · **Branch:** `claude/determined-wozniak-5oo0e5` (from `phase2-adaptive` `c5a5022`; pushed) · **Audit:** `docs/phase2/status-audit.md`
+**Last updated:** 2026-12-09 · **Current phase:** Phase 2 (self-adaptive extension). RQs switched to the co-author's three (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). The P2-RQ1 factorial pipeline (app + benchkit) is written and tested; no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 22 TBDs; RQ1 needs only 2, set by dated rules, ADR-0019) · **Branch:** `claude/determined-wozniak-5oo0e5` (from `phase2-adaptive` `c5a5022`; pushed) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
 Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
-`docs/phase2/phase1-freeze.sha256`; verify with `sha256sum -c docs/phase2/phase1-freeze.sha256`.
+`docs/phase2/phase1-freeze.sha256`; verify with `sha256sum -c docs/phase2/phase1-freeze.sha256` (on Linux, 5 files show FAILED only because their hashes were taken from Windows CRLF copies; content equals the tag, see `docs/phase2/status-audit.md`).
 
 Phase 2 turns the static decision matrix into a self-adaptive MAPE-K loop in the Flutter app (whole-pipeline
 adaptation plus dependency drift as runtime uncertainty). It will be evaluated on 4–6 devices with energy, for a
@@ -16,23 +16,26 @@ exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
 0. [ ] **Author, urgent (before any arXiv upload, Zenodo erratum or new first-contact email):** the Phase 1 models are
-   untrained stand-ins and the inputs synthetic (ADR-0016). The disclosure is rewritten and compiled on the local
-   branch `phase1-corrections-local` (`f076d63`, 13-page PDF `Khalid_Flutter_vs_Native_MultiDevice_v0.3.1.pdf`; the earlier
-   `d3c92de` was never pushed). Read the PDF, give permission to push it to `phase1-corrections`, then tag
-   `v0.3.1-multidevice` and fix the public `main` README. **Do not use `paper_submission_bundle.zip`**.
-1. [ ] **Author: Phase 2 model decisions** (`docs/phase2/model-candidates.md`): detection precision (Kaggle int8 with NMS
-   only, or MediaPipe pair + own NMS) and whether QA stays. Then: `models/manifest-phase2.yaml`, uint8 detector path,
-   50 COCO val2017 images with licences (`models/inputs-phase2.yaml`), parity re-run.
-2. [ ] **Phone (Hot 8, dev):** rebuild the adaptive APK from this branch and run the ADR-0017 re-test plus a factorial
-   smoke test (`experiments/EXP-003-adaptive.md` §10.3). Expect: no fingerprint alarm, few switches, `battery_temp_c`
-   filled, factorial files `*_factorial-<cell>_s05.jsonl` that validate apart from the `-dev` version.
-3. [ ] **Author: RQ1 pre-registration** (dated ADR before the campaign): p95 bound per model (or the bound rule),
-   `rq1.configs`, `rq1.measure_iterations`, `rq1.sessions_per_cell`, drift method per delegate and `threads_after`,
-   stressor threads, heat target on API < 29 (battery temperature). Then `make phase2-assets`, rebuild, run
-   `benchkit phase2-run --mode factorial` on the Hot 8 and Smart 7 and `benchkit rq1-analyze`.
+   untrained stand-ins and the inputs synthetic (ADR-0016). The corrected disclosure (`f076d63`, 13-page PDF
+   `Khalid_Flutter_vs_Native_MultiDevice_v0.3.1.pdf`) was pushed to `phase1-corrections` on 2026-12-09 under the author's
+   delegation and sent with the Sicong Liu referral and the Bin Guo reply. Still to do: the author reads the PDF, then
+   tag `v0.3.1-multidevice` and fix the public `main` README. **Do not use `paper_submission_bundle.zip`**.
+1. [x] **Phase 2 model and RQ1 decisions** (ADR-0019, 2026-12-09, under delegation; **author to read**): official
+   EfficientDet-Lite0 int8 only, MobileNetV3-Large ImageNet fp32 + int8, no QA; 50 + 100 COCO images by a fixed rule;
+   RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
+   gate, bound = 1.5 × pilot p95 per device × model.
+2. [ ] **Author's PC (EXP-003 §10.3 steps 1–3):** `fetch_coco_inputs.py` (commit `models/inputs-phase2.yaml`),
+   `export_phase2_models.py` (send `models/phase2/export-lock.json`), then the Hot 8 dev re-test with the heat run.
+   Expect: no fingerprint alarm, few switches, `battery_temp_c` filled, factorial files `*_factorial-<cell>_s06.jsonl`
+   that validate apart from the `-dev` version, and a heat detail with the battery curve → `target_battery_temp_c`.
+3. [ ] **Agent: integrate the official models in both apps** (registry ids `mobilenetv3_large_imagenet`,
+   `efficientdet_lite0_coco`; uint8 detector input; outputs by index; 1000-class classifier; inputs from
+   `assets/inputs-phase2/`), hashes from the author's export lock into `models/manifest-phase2.yaml`, parity re-check,
+   `make phase2-assets`. Then the pilot (dev session 90) → `benchkit rq1-pilot-bounds` → bound into the protocol →
+   campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
    **First RQ1 results are promised to the co-author by 2026-12-31.**
-4. [ ] **Ask the co-author to resend the TAAS manuscript** (his 4 Dec email had no attachment; draft saved in Gmail,
-   awaiting approval). Then re-check the plan against it (`literature/notes/camara2026-uncertainty-interaction.md`).
+4. [ ] **TAAS manuscript:** resend request sent to the co-author on 2026-12-09. When it arrives, re-check the plan
+   against it (`literature/notes/camara2026-uncertainty-interaction.md`).
 5. [ ] Device checks still open from 2026-12-02: cpu2 calibration and the Smart 7 (Android 12, thermal status exists);
    `flutter test integration_test/native_preprocess_parity_test.dart`; build with `LITERT_OVERRIDE` and check it loads.
 6. [ ] RQ2/RQ3 code (after RQ1 starts): uncertainty envelope (`analyze.envelope`), set-valued attribution
@@ -69,12 +72,15 @@ exist. **No Phase 2 data exists yet.**
   Promised: re-measured baseline with official models and real COCO images on the two current phones, the factorial
   pairs with a p95 bound per model, the Analyze step in parallel, and **first RQ1 results by the end of December**, more
   devices in January.
+- **2026-12-09 · Agent work under the author's delegation.** RQ1 pre-registration written (ADR-0019). One refinement
+  to report to the co-author with the first results: the p95 bound is per device × model (same relative headroom on
+  every phone), not one value per model.
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist
 - [x] P2-M0 · Scope & freeze (2026-11-22)
 - [x] P2-M1 · Refined plan to the co-author (sent 2026-12-04; RQs restructured by the co-author, ADR-0018)
-- [ ] P2-M2 · Spec. Draft is done (protocol-adaptive v2.0.0, schema 1.3); TBDs must be fixed and the protocol frozen.
+- [ ] P2-M2 · Spec. Draft is done (protocol-adaptive v2.0.0, schema 1.3); RQ1 parameters fixed (ADR-0019) except the two pilot-derived values; RQ2/RQ3 TBDs open.
 - [ ] P2-M3 · Adaptive loop, native pre-processing, drift detection/injection. Code and unit tests are done; **device verification is pending**.
 - [ ] P2-M4 · Devices registered + energy probe (4–6 devices). Scripts are ready.
 - [ ] P2-M5 · Campaign `EXP-003` (Jan 2027). Runbook is drafted.

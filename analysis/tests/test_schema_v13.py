@@ -135,3 +135,15 @@ def test_validate_file_catches_inconsistencies(tmp_path, override, needle):
     p = _write(tmp_path, "20270210_flutter_test_model_cpu4_fp32_dart_factorial-drift+heat_s01.jsonl", [_v13(**override)])
     rep = validate_file(p, load_validator(), allow_synthetic=True)
     assert any(needle in e for e in rep.errors), rep.errors
+
+
+def test_factorial_runs_check_only_rq1_parameters():
+    from benchkit.protocol import unresolved_for
+
+    proto = {"models": ["a", None], "requirement": {"p95_bound_ms": None, "bound_rule": "x"},
+             "factors": {"heat": {"target_battery_temp_c": None}, "onset": {"rq2_rq3": {"at_iteration": None}}},
+             "rq1": {"measure_iterations": 200}, "planner": {"algorithm": None}}
+    assert unresolved_for(proto, "factorial") == ["models[1]", "requirement.p95_bound_ms",
+                                                  "factors.heat.target_battery_temp_c"]
+    assert "planner.algorithm" in unresolved_for(proto, "run")
+    assert "factors.onset.rq2_rq3.at_iteration" in unresolved_for(proto, "calibration")

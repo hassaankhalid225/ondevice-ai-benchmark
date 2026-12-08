@@ -17,18 +17,27 @@ Outputs, per device × model × configuration:
 * ``best_config``: per device × model × cell, the configuration with the lowest median, and whether it differs
   from the one in ``steady`` (H-P2.1a).
 
+* ``pilot_bounds``: the pre-registered rule for the requirement bound (ADR-0019): per device × model,
+  ``multiplier`` × the p95 of ``end_to_end_ms`` in the steady cell of the default configuration (``cpudef_*``)
+  of the pilot session, rounded up to a multiple of 5 ms. The pilot is a dev run and is never analysed otherwise.
+
+Bounds are ``{model_id: ms}`` (one bound for every device) or ``{model_id: {device_id: ms}}`` (ADR-0019).
+
 All functions are pure and work on a DataFrame of raw records (``benchkit.io``). Records of more than one
 protocol version are refused (CLAUDE.md rule 6).
 """
 
 from __future__ import annotations
 
+import math
 from itertools import combinations
 
 import numpy as np
 import pandas as pd
 
 from .validate import scenario_factor_set
+
+Bounds = dict[str, float | dict[str, float]]
 
 FACTORS = ("drift", "heat", "load")
 PAIRS = [f"{a}+{b}" for a, b in combinations(FACTORS, 2)]  # drift+heat, drift+load, heat+load
@@ -71,20 +80,28 @@ def _ci(samples: np.ndarray) -> tuple[float, float]:
     return float(lo), float(hi)
 
 
-def cell_summary(sess: pd.DataFrame, bounds: dict[str, float] | None = None, *, resamples: int = 10_000,
+def bound_for(bounds: Bounds | None, model: str, device: str) -> float | None:
+    """Device-specific bound first, then a model-wide one; None while TBD."""
+    b = (bounds or {}).get(model)
+    if isinstance(b, dict):
+        v = b.get(device)
+        return None if v is None else float(v)
+    return None if b is None else float(b)
+
+
+def cell_summary(sess: pd.DataFrame, bounds: Bounds | None = None, *, resamples: int = 10_000,
                  seed: int = 42) -> pd.DataFrame:
     """Per device × model × config × cell: medians, session-p95 statistic with bootstrap CI, violation flag.
 
     ``violated`` is None when the model has no bound (TBD); otherwise True iff the CI lower limit of the
     median session p95 is above the bound.
     """
-    bounds = bounds or {}
     rows = []
     for (dev, model, cfg, cell), g in sess.groupby(GROUP + ["scenario"], sort=True):
         p95 = g["p95_ms"].to_numpy(float)
         rng = np.random.default_rng(seed)
         lo, hi = _ci(_boot_median(p95, rng, resamples))
-        bound = bounds.get(model)
+        bound = bound_for(bounds, model, dev)
         rows.append({
             "device_id": dev, "model_id": model, "config_id": cfg, "scenario": cell,
             "factors": "+".join(f for f in FACTORS if f in scenario_factor_set(cell)) or "none",
@@ -156,13 +173,66 @@ def best_config(summary: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def bounds_from_protocol(protocol: dict) -> dict[str, float]:
-    """``requirement.p95_bound_ms`` as {model_id: ms}; empty while TBD."""
+def bounds_from_protocol(protocol: dict) -> Bounds:
+    """``requirement.p95_bound_ms`` as {model_id: ms} or {model_id: {device_id: ms}}; empty while TBD."""
     b = (protocol.get("requirement") or {}).get("p95_bound_ms")
-    return {str(k): float(v) for k, v in b.items() if v is not None} if isinstance(b, dict) else {}
+    if not isinstance(b, dict):
+        return {}
+    out: Bounds = {}
+    for k, v in b.items():
+        if isinstance(v, dict):
+            out[str(k)] = {str(d): float(x) for d, x in v.items() if x is not None}
+        elif v is not None:
+            out[str(k)] = float(v)
+    return out
 
 
-def analyze_rq1(df: pd.DataFrame, protocol: dict, *, bounds: dict[str, float] | None = None
+def pilot_bounds(df: pd.DataFrame, *, multiplier: float = 1.5, round_to_ms: float = 5.0,
+                 default_prefix: str = "cpudef_", session: int | None = None, models: list[str] | None = None,
+                 protocol_version: str | None = None) -> pd.DataFrame:
+    """Requirement bound per device × model from pilot runs (ADR-0019 rule).
+
+    Uses measured, ok records of ``controller == "fixed"`` in the ``steady`` cell whose ``config_id`` starts with
+    ``default_prefix``. Per device × model: the p95 of ``end_to_end_ms`` per session, the largest over sessions
+    (conservative if the pilot had more than one), × ``multiplier``, rounded up to a multiple of ``round_to_ms``.
+    Accepts dev records (the pilot is a dev run), but only of one protocol version. ``session``, ``models`` and
+    ``protocol_version`` select the pilot among other dev runs in the same folder.
+    """
+    cols = ["device_id", "model_id", "config_id", "pilot_sessions", "pilot_p95_ms", "multiplier", "bound_ms"]
+    need = {"controller", "scenario", "phase", "status", "end_to_end_ms", "config_id", "device_id", "model_id",
+            "session"}
+    if df.empty or not need <= set(df.columns):
+        return pd.DataFrame(columns=cols)
+    if session is not None:
+        df = df[df["session"] == session]
+    if models is not None:
+        df = df[df["model_id"].isin(models)]
+    if protocol_version is not None and "protocol_version" in df.columns:
+        df = df[df["protocol_version"].astype(str) == protocol_version]
+    if "protocol_version" in df.columns and df["protocol_version"].dropna().astype(str).nunique() > 1:
+        raise ValueError("pilot records of several protocol versions: use one pilot of the current protocol")
+    m = df[(df["controller"] == "fixed") & (df["scenario"] == "steady") & (df["phase"] == "measure")
+           & (df["status"] == "ok") & df["config_id"].astype(str).str.startswith(default_prefix)
+           & df["end_to_end_ms"].notna()]
+    rows = []
+    for (dev, model, cfg), g in m.groupby(["device_id", "model_id", "config_id"], sort=True):
+        p95 = g.groupby("session")["end_to_end_ms"].quantile(0.95)
+        top = float(p95.max())
+        rows.append({"device_id": dev, "model_id": model, "config_id": cfg, "pilot_sessions": int(p95.size),
+                     "pilot_p95_ms": top, "multiplier": multiplier,
+                     "bound_ms": float(math.ceil(multiplier * top / round_to_ms) * round_to_ms)})
+    return pd.DataFrame(rows, columns=cols)
+
+
+def bounds_yaml_map(pilot: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """``pilot_bounds`` rows as the ``requirement.p95_bound_ms`` mapping {model_id: {device_id: ms}}."""
+    out: dict[str, dict[str, float]] = {}
+    for r in pilot.to_dict("records"):
+        out.setdefault(r["model_id"], {})[r["device_id"]] = r["bound_ms"]
+    return out
+
+
+def analyze_rq1(df: pd.DataFrame, protocol: dict, *, bounds: Bounds | None = None
                 ) -> dict[str, pd.DataFrame]:
     """All P2-RQ1 tables. ``bounds`` overrides the protocol (exploratory use only, never in the paper)."""
     a = protocol.get("analysis", {})

@@ -5,6 +5,10 @@
 # Values marked `null  # TBD` are pre-registration parameters: the author fixes them (dated, in an ADR)
 # BEFORE the campaign. The app's campaign mode and `benchkit` refuse to run while any is null.
 #
+# 2.0.0 draft, filled 2026-12-09 (ADR-0019): models, inputs, P2-RQ1 configs/iterations/sessions, drift method,
+# load dose, bound rule. Still TBD for P2-RQ1: the bound values and the API < 29 heat target, both fixed from
+# the pilot by the pre-registered rules below. Factorial runs check only the P2-RQ1 parameters (ADR-0019).
+#
 # 2.0.0 (ADR-0018): research questions P2-RQ1..P2-RQ3 (phenomenon → diagnosis → adaptation); factorial
 # uncertainty factors (drift, heat, load) replace the four 1.0.0 scenarios; p95 requirement bound per model;
 # controllers single_source and interaction_aware (1.0.0 `adaptive` = interaction_aware); official pretrained
@@ -18,16 +22,22 @@ previous_versions: { "1.0.0": "draft, never frozen; only dev data exists (protoc
 platform: flutter                               # adaptive mode exists only in the Flutter app
 reference_platform: android_native              # reference implementation for the native pre-processing path (parity)
 
-models:                                         # ids must exist in models/manifest-phase2.yaml (official pretrained, ADR-0016)
-  - null                                        # TBD: classification id (MobileNetV3-Large, ImageNet weights)
-  - null                                        # TBD: detection id (EfficientDet-Lite0, official; precision decision open)
-  # QA (MobileBERT-SQuAD, fp32 only) optional: docs/phase2/model-candidates.md
+models:                                         # ids in models/manifest-phase2.yaml (official pretrained, ADR-0016, ADR-0019)
+  - mobilenetv3_large_imagenet                  # classification: Keras MobileNetV3-Large + official ImageNet weights
+  - efficientdet_lite0_coco                     # detection: official EfficientDet-Lite0 (int8, NMS in the graph)
+  # QA (MobileBERT-SQuAD) is not part of EXP-003 (ADR-0019)
+model_precisions:                               # precisions that exist per model (ADR-0019)
+  mobilenetv3_large_imagenet: [fp32, int8]      # int8 = full-integer PTQ, calibrated on the 100 COCO calibration images
+  efficientdet_lite0_coco: [int8]               # no official fp32 file with NMS in the graph (docs/phase2/model-candidates.md)
 
 inputs:                                         # real images (ADR-0016); synthetic inputs are not used in Phase 2
   vision:
     source: coco_val2017
-    selection_rule: null                        # TBD: e.g. first 50 image ids (ascending) with >= 1 annotated object
-    count: null                                 # TBD (e.g. 50)
+    selection_rule: "ascending image id; licence id in {4,5,7,8}; >= 1 annotation with iscrowd=0; 3-channel RGB JPEG without EXIF rotation; first 50 = evaluation, next 100 = int8 calibration (ADR-0019)"
+    count: 50
+    calibration_count: 100                      # disjoint from the 50 evaluation inputs
+    bytes: "original COCO JPEG files, not re-encoded (decode + resize are part of the timed pipeline)"
+    script: models/scripts/fetch_coco_inputs.py
     manifest: models/inputs-phase2.yaml         # per image: COCO id, file name, URL, licence id + name, SHA-256
     cycle: "input_index = iteration mod count, same order on every run"
 
@@ -49,8 +59,9 @@ uncertainty_sources:
 requirement:
   metric: end_to_end_ms
   statistic: p95                                # per session; violation of a cell = bootstrap 95 % CI lower limit of the session p95s above the bound
-  p95_bound_ms: null                            # TBD: map model_id → bound in ms, or set bound_rule instead
-  bound_rule: null                              # TBD alternative: e.g. "1.5 x median steady session p95 of best_static, per device x model" (fixed from a pilot, before the campaign)
+  p95_bound_ms: null                            # TBD until the pilot: {model_id: {device_id: ms}} from `benchkit rq1-pilot-bounds` (bound_rule)
+  bound_rule: "per device x model: 1.5 x p95 of end_to_end_ms in the steady cell of the default configuration (cpudef_*) in the pilot session (dev session rq1.pilot_session, not analysed otherwise), rounded up to a multiple of 5 ms; frozen before session s01 (ADR-0019)"
+  sensitivity_multipliers: [1.25, 2.0]          # exploratory re-analysis only (`rq1-analyze --bound`), reported as such
 
 # ---------------------------------------------------------------- configuration space (ADR-0012)
 config_space:
@@ -70,7 +81,7 @@ config_space:
 # ---------------------------------------------------------------- controllers (ADR-0018 item 6)
 controllers:
   fixed:             { description: "one configuration held constant; calibration sweep and the P2-RQ1 factorial runs (no loop)" }
-  default:           { config_id: cpudef_fp32_dart, description: "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32, Dart pre-processing" }
+  default:           { config_id: cpudef_fp32_dart, description: "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32 (int8 for a model that has only int8), Dart pre-processing" }
   best_static:       { source: calibration_sweep, rule: "lowest median end_to_end_ms in the steady cell per device × model, subject to constraints" }
   single_source:     { description: "MAPE-K loop that reacts to latency only: no fingerprint check, no envelope, no attribution (baseline for P2-RQ3)" }
   interaction_aware: { description: "full loop: fingerprint check, per-stage envelope, attribution to U1/U3/U4/U5 (ADR-0012, ADR-0013, ADR-0018); 1.0.0 id `adaptive`" }
@@ -84,21 +95,22 @@ factors:
   order: [drift, heat, load]
   drift:
     source: U1
-    method: null                                # TBD: thread_default | runtime_version (per delegate; see variants)
+    method: thread_default                      # ADR-0019; runtime_version needs a second build flavor (not in EXP-003)
+    delegate_note: "drift acts on CPU configurations only; in gpu configurations it is recorded as not applied and the drift cells serve as a negative control (I expected near 0)"
     variants:
-      thread_default:  { threads_after: null, detail: "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint threads_observed changes, version does not" }   # TBD
+      thread_default:  { threads_after: swap_1_4, detail: "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); swap_1_4: 1 (and plugin default) -> 4, otherwise -> 1; fingerprint threads_observed changes, version does not" }
       runtime_version: { detail: "drift build flavor links a different LiteRT build; visible to the start-up fingerprint (onset = 0)" }
   heat:
     source: U3
     method: preheat                             # CPU burn in the :stress process until the target, then the run starts
     target_thermal_status: moderate             # API >= 29 (PowerManager thermal status)
-    target_battery_temp_c: null                 # TBD: proxy on API < 29 (no thermal-status API; ADR-0017, EXP-003 §9 item 8)
+    target_battery_temp_c: null                 # TBD until the dev re-test: battery temperature reached after 600 s of preheat on the Hot 8, rounded down to 1 C (ADR-0019 rule); API < 29 only
     preheat_max_seconds: 900
     reheat_between_sessions: true
   load:
     source: U3
     method: stress_process                      # CPU stressor in a separate app process (:stress), fixed thread count
-    stress_threads: null                        # TBD
+    stress_threads: 4                           # half of the 8 cores of every registered device (ADR-0019)
   onset:
     rq1: { at_measure_iteration: 0 }            # factors active for the whole measure phase (steady-state effect)
     rq2_rq3: { at_iteration: null }             # TBD: onset inside an evaluation run (ground truth for detection delay)
@@ -119,15 +131,21 @@ calibration:                                    # offline sweep → knowledge ba
 
 rq1:                                            # P2-RQ1 phenomenon: fixed configurations × factor cells, no loop
   controller: fixed
-  configs: null                                 # TBD: list of config_ids per model (e.g. default + best_static + one gpu config), fixed before the campaign
+  configs:                                      # ADR-0019: default path + 1 and 4 CPU threads + GPU, native pre-processing for the tuned ones
+    mobilenetv3_large_imagenet: [cpudef_fp32_dart, cpu1_fp32_native, cpu4_fp32_native, gpu_fp32_native]
+    efficientdet_lite0_coco: [cpudef_int8_dart, cpu1_int8_native, cpu4_int8_native, gpu_int8_native]
+  infeasible_rule: "a configuration that fails the feasibility probe on a device (e.g. GPU delegate) is dropped for that device and listed in EXP-003"
+  pilot_session: 90                             # dev session number reserved for the pilot (schema needs session >= 1): all cells; fixes the bound, checks timing; never analysed
   cells: required                               # + optional if time allows
   warmup_iterations: 20
-  measure_iterations: null                      # TBD (e.g. 200; p95 needs >= 100 per session)
-  sessions_per_cell: null                       # TBD (Phase 1 used 8; ADR-0007)
-  order: "cells shuffled per session with seed order_seed_base + session; configs in the cell shuffled with the same seed"
+  measure_iterations: 200                       # ADR-0019: 10 samples above the session p95
+  sessions_per_cell: 8                          # as Phase 1 (ADR-0007)
+  order: "model x cell blocks shuffled per session with seed order_seed_base + session; configs shuffled inside each block with the same generator; blocks with heat run after all other blocks (thermal carry-over, ADR-0019)"
+  heat_cells_last: true
   order_seed_base: 20270201
-  cooldown_seconds: 60
+  cooldown_seconds: 60                          # after a run, unless the next run is a heat run
   max_thermal_status_to_start: light            # except cells with heat
+  start_gate: { max_battery_temp_c: 30, poll_seconds: 30, max_wait_seconds: 1800 }   # before every non-heat run (ADR-0019); dev runs measured 21-22 C
   device_charging: true
   baseline_cell: steady                         # = re-measured Phase 1 baseline with official models and real images
 

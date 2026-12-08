@@ -13,14 +13,26 @@
  "platform": "flutter",
  "reference_platform": "android_native",
  "models": [
-  null,
-  null
+  "mobilenetv3_large_imagenet",
+  "efficientdet_lite0_coco"
  ],
+ "model_precisions": {
+  "mobilenetv3_large_imagenet": [
+   "fp32",
+   "int8"
+  ],
+  "efficientdet_lite0_coco": [
+   "int8"
+  ]
+ },
  "inputs": {
   "vision": {
    "source": "coco_val2017",
-   "selection_rule": null,
-   "count": null,
+   "selection_rule": "ascending image id; licence id in {4,5,7,8}; >= 1 annotation with iscrowd=0; 3-channel RGB JPEG without EXIF rotation; first 50 = evaluation, next 100 = int8 calibration (ADR-0019)",
+   "count": 50,
+   "calibration_count": 100,
+   "bytes": "original COCO JPEG files, not re-encoded (decode + resize are part of the timed pipeline)",
+   "script": "models/scripts/fetch_coco_inputs.py",
    "manifest": "models/inputs-phase2.yaml",
    "cycle": "input_index = iteration mod count, same order on every run"
   }
@@ -62,7 +74,11 @@
   "metric": "end_to_end_ms",
   "statistic": "p95",
   "p95_bound_ms": null,
-  "bound_rule": null
+  "bound_rule": "per device x model: 1.5 x p95 of end_to_end_ms in the steady cell of the default configuration (cpudef_*) in the pilot session (dev session rq1.pilot_session, not analysed otherwise), rounded up to a multiple of 5 ms; frozen before session s01 (ADR-0019)",
+  "sensitivity_multipliers": [
+   1.25,
+   2.0
+  ]
  },
  "config_space": {
   "delegates": [
@@ -100,7 +116,7 @@
   },
   "default": {
    "config_id": "cpudef_fp32_dart",
-   "description": "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32, Dart pre-processing"
+   "description": "out-of-the-box developer path: Interpreter.fromAsset with plugin defaults, fp32 (int8 for a model that has only int8), Dart pre-processing"
   },
   "best_static": {
    "source": "calibration_sweep",
@@ -125,11 +141,12 @@
   ],
   "drift": {
    "source": "U1",
-   "method": null,
+   "method": "thread_default",
+   "delegate_note": "drift acts on CPU configurations only; in gpu configurations it is recorded as not applied and the drift cells serve as a negative control (I expected near 0)",
    "variants": {
     "thread_default": {
-     "threads_after": null,
-     "detail": "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint threads_observed changes, version does not"
+     "threads_after": "swap_1_4",
+     "detail": "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); swap_1_4: 1 (and plugin default) -> 4, otherwise -> 1; fingerprint threads_observed changes, version does not"
     },
     "runtime_version": {
      "detail": "drift build flavor links a different LiteRT build; visible to the start-up fingerprint (onset = 0)"
@@ -147,7 +164,7 @@
   "load": {
    "source": "U3",
    "method": "stress_process",
-   "stress_threads": null
+   "stress_threads": 4
   },
   "onset": {
    "rq1": {
@@ -190,15 +207,36 @@
  },
  "rq1": {
   "controller": "fixed",
-  "configs": null,
+  "configs": {
+   "mobilenetv3_large_imagenet": [
+    "cpudef_fp32_dart",
+    "cpu1_fp32_native",
+    "cpu4_fp32_native",
+    "gpu_fp32_native"
+   ],
+   "efficientdet_lite0_coco": [
+    "cpudef_int8_dart",
+    "cpu1_int8_native",
+    "cpu4_int8_native",
+    "gpu_int8_native"
+   ]
+  },
+  "infeasible_rule": "a configuration that fails the feasibility probe on a device (e.g. GPU delegate) is dropped for that device and listed in EXP-003",
+  "pilot_session": 90,
   "cells": "required",
   "warmup_iterations": 20,
-  "measure_iterations": null,
-  "sessions_per_cell": null,
-  "order": "cells shuffled per session with seed order_seed_base + session; configs in the cell shuffled with the same seed",
+  "measure_iterations": 200,
+  "sessions_per_cell": 8,
+  "order": "model x cell blocks shuffled per session with seed order_seed_base + session; configs shuffled inside each block with the same generator; blocks with heat run after all other blocks (thermal carry-over, ADR-0019)",
+  "heat_cells_last": true,
   "order_seed_base": 20270201,
   "cooldown_seconds": 60,
   "max_thermal_status_to_start": "light",
+  "start_gate": {
+   "max_battery_temp_c": 30,
+   "poll_seconds": 30,
+   "max_wait_seconds": 1800
+  },
   "device_charging": true,
   "baseline_cell": "steady"
  },

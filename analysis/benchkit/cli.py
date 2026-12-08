@@ -30,7 +30,7 @@ from .io import apply_exclusions, load_exclusions, load_raw
 from .knowledge_base import build_knowledge_base, load_bundled_runtime, load_devices
 from .paper_macros import phase1_macros, render
 from .phase2_figures import make_all_phase2
-from .protocol import load_adaptive_protocol, unresolved_parameters
+from .protocol import load_adaptive_protocol, unresolved_for, unresolved_parameters
 from .runner import get_connected_devices, inspect_device, install_apks, preflight_check, run_session
 from .summarize import summarize
 from .validate import validate_tree
@@ -78,7 +78,9 @@ def cmd_export_protocol(args: argparse.Namespace) -> int:
     proto = p2.export_protocol()
     tbd = unresolved_parameters(proto)
     if tbd:
-        print(f"Note: {len(tbd)} unresolved (TBD) parameters; the app will refuse campaign runs until fixed.")
+        rq1_tbd = unresolved_for(proto, "factorial")
+        print(f"Note: {len(tbd)} unresolved (TBD) parameters; the app refuses campaign runs that use them "
+              f"(P2-RQ1 factorial runs: {len(rq1_tbd)}{': ' + ', '.join(rq1_tbd) if rq1_tbd else ''}).")
     _write_json(proto, Path(args.out))
     return 0
 
@@ -151,7 +153,15 @@ def cmd_rq1_analyze(args: argparse.Namespace) -> int:
         return 0
     bounds = None
     if args.bound:
-        bounds = {k: float(v) for k, v in (b.split("=", 1) for b in args.bound)}
+        bounds = {}
+        for b in args.bound:
+            key, ms = b.split("=", 1)
+            model, _, device = key.partition("@")
+            if device:
+                prev = bounds.get(model)
+                bounds[model] = {**(prev if isinstance(prev, dict) else {}), device: float(ms)}
+            else:
+                bounds[model] = float(ms)
         print(f"[WARN] exploratory bounds {bounds} override the protocol: not pre-registered, never for the paper")
     tables = rq1.analyze_rq1(df, proto, bounds=bounds)
     out = Path(args.out_dir)
@@ -159,6 +169,34 @@ def cmd_rq1_analyze(args: argparse.Namespace) -> int:
     for name, frame in tables.items():
         frame.to_csv(out / f"{name}.csv", index=False)
         print(f"Wrote {len(frame)} rows → {out / f'{name}.csv'}")
+    return 0
+
+
+def cmd_rq1_pilot_bounds(args: argparse.Namespace) -> int:
+    """ADR-0019: requirement bound per device × model from the pilot session (a dev run, not analysed otherwise)."""
+    from . import rq1
+
+    df = load_raw(Path(args.root))
+    if df.empty:
+        print(f"No pilot records under {args.root}.")
+        return 0
+    proto = load_adaptive_protocol()
+    session = args.session if args.session is not None else int((proto.get("rq1") or {}).get("pilot_session", 90))
+    version = f"{proto['version']}-dev"
+    models = [m for m in proto.get("models") or [] if m]
+    table = rq1.pilot_bounds(df, multiplier=args.multiplier, session=session, models=models or None,
+                             protocol_version=version)
+    print(f"Pilot: session {session}, protocol_version {version}, models {models}")
+    if table.empty:
+        print("No steady-cell records of a cpudef_* configuration (controller fixed) in the pilot.")
+        return 0
+    print(table.to_string(index=False))
+    print("\nPaste into benchmark-spec/protocol-adaptive.yaml (requirement.p95_bound_ms), with the date and ADR:")
+    print(yaml.safe_dump({"p95_bound_ms": rq1.bounds_yaml_map(table)}, sort_keys=True))
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out / "rq1_pilot_bounds.csv", index=False)
+    print(f"Wrote {out / 'rq1_pilot_bounds.csv'}")
     return 0
 
 
@@ -354,9 +392,17 @@ def build_parser() -> argparse.ArgumentParser:
     rq = sub.add_parser("rq1-analyze", help="Phase 2 P2-RQ1: factor-cell summaries, pairwise interactions, best-config change")
     rq.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR / "exp003"))
     rq.add_argument("--out-dir", default=str(PHASE2_PROCESSED_DIR))
-    rq.add_argument("--bound", action="append", metavar="MODEL=MS",
+    rq.add_argument("--bound", action="append", metavar="MODEL[@DEVICE]=MS",
                     help="exploratory p95 bound override (repeatable); default: requirement.p95_bound_ms")
     rq.set_defaults(func=cmd_rq1_analyze)
+
+    pb = sub.add_parser("rq1-pilot-bounds",
+                        help="Phase 2 P2-RQ1: requirement bound per device x model from the pilot (ADR-0019 rule)")
+    pb.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR / "dev"))
+    pb.add_argument("--multiplier", type=float, default=1.5, help="pre-registered 1.5 (ADR-0019)")
+    pb.add_argument("--session", type=int, default=None, help="pilot session (default: rq1.pilot_session)")
+    pb.add_argument("--out-dir", default=str(PHASE2_PROCESSED_DIR))
+    pb.set_defaults(func=cmd_rq1_pilot_bounds)
 
     pr = sub.add_parser("phase2-run", help="Phase 2: orchestrate one EXP-003 session over ADB (latency runs, plugged in)")
     pr.add_argument("--device", "-d", required=True, help="registered device_id (docs/04-device-matrix.md)")

@@ -148,15 +148,32 @@ iterations absorb the onset. `steady` is the re-measured Phase 1 baseline with t
 Outputs: `<date>_flutter_<model>_<config_id>_factorial-<cell>_s<NN>.jsonl` (schema 1.3).
 Analysis: `python -m benchkit rq1-analyze` → `data/processed/phase2/rq1_{sessions,cells,interactions,best_config}.csv`.
 
-### 10.2 Before the campaign (pre-registration ADR)
-- [ ] Official model ids registered (`models/manifest-phase2.yaml`) and real inputs (`models/inputs-phase2.yaml`).
-- [ ] `requirement.p95_bound_ms` per model (or `bound_rule`), `rq1.configs`, `rq1.measure_iterations`,
-      `rq1.sessions_per_cell`, `factors.drift.method` and `threads_after`, `factors.load.stress_threads`,
-      `factors.heat.target_battery_temp_c` (API < 29).
-- [ ] `make phase2-assets`, rebuild the adaptive APK, record its SHA-256 here.
+### 10.2 Before the campaign (pre-registration: ADR-0019)
+- [x] Models, inputs, `rq1.configs`, `measure_iterations` 200, `sessions_per_cell` 8, drift `thread_default`
+      (`swap_1_4`), `stress_threads` 4, order (heat blocks last) and start gate (battery ≤ 30 °C): ADR-0019, 2026-12-09.
+- [ ] COCO inputs fetched on the author's PC → `models/inputs-phase2.yaml` committed (step 1 below).
+- [ ] Models exported on the author's PC → SHA-256 from `models/phase2/export-lock.json` into
+      `models/manifest-phase2.yaml` (step 2).
+- [ ] `factors.heat.target_battery_temp_c` from the dev re-test preheat curve (step 3, ADR-0019 item 7).
+- [ ] App integration of the official models (agent: registry ids, uint8 detector input, outputs by index,
+      1000-class classifier, Phase 2 input folder), parity re-check Flutter vs native, `make phase2-assets`,
+      adaptive APK rebuilt and its SHA-256 recorded here.
+- [ ] Pilot (dev session 90) → `requirement.p95_bound_ms` by `benchkit rq1-pilot-bounds` (step 4, ADR-0019 item 9),
+      dated amendment to ADR-0019, `benchkit export-protocol`, APK rebuilt.
+- [ ] Campaign s01–s08 per device (step 5).
 
-### 10.3 Dev re-test on the Hot 8 (pending; not campaign data)
-Checks the ADR-0017 fixes and the new factorial mode. From the repo root on the author's PC (PowerShell):
+### 10.3 Steps on the author's PC (PowerShell, repo root, branch `claude/determined-wozniak-5oo0e5`)
+Step 1, inputs (needs images.cocodataset.org; downloads the 241 MB annotation zip once into `models/cache/`):
+```powershell
+python models/scripts/fetch_coco_inputs.py
+git add models/inputs-phase2.yaml; git commit -m "data(inputs): Phase 2 COCO input manifest (ADR-0019)"
+```
+Step 2, models (TensorFlow only for MobileNetV3; prints the lock with hashes and the sanity check):
+```powershell
+python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration
+```
+Step 3, dev re-test on the Hot 8 (old stub models are fine here: it checks the app, not the models). It covers the
+ADR-0017 fixes, the factorial mode, and one heat run whose injection detail logs the battery temperature every 60 s:
 ```powershell
 git fetch origin; git checkout claude/determined-wozniak-5oo0e5
 cd apps/flutter_bench
@@ -164,8 +181,25 @@ flutter build apk --release -t lib/main_adaptive.dart
 Move-Item build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-release-adaptive.apk -Force
 cd ../..
 python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 5 --models efficientdet_lite0 --controllers interaction_aware --scenarios steady heat --install --dev --cooldown 30
-python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 6 --mode factorial --models efficientdet_lite0 --config-ids cpu1_fp32_dart cpu4_fp32_dart --scenarios steady drift load drift+load --dev --cooldown 30
+python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 6 --mode factorial --models efficientdet_lite0 --config-ids cpu1_fp32_dart cpu4_fp32_dart --scenarios steady drift load drift+load heat --dev --cooldown 30
 ```
-Expect: no `fingerprint` drift event at iteration 0; few configuration switches; `battery_temp_c` filled; eight
+Expect: no `fingerprint` drift event at iteration 0; few configuration switches; `battery_temp_c` filled; ten
 factorial files whose records have `scenario_factors` matching the cell, `injections` set, threads changed in `drift`
-(cpu1 → 4, cpu4 → 1) and the stressor on in `load`. Results: (to fill).
+(cpu1 → 4, cpu4 → 1), the stressor on in `load`, and in `heat` a detail like `preheated 900 s, ended: timeout, api 28,
+… curve 0:22.0 60:… 600:…`. The 600 s value, rounded down, is `target_battery_temp_c` (ADR-0019 item 7).
+Results: (to fill).
+
+Step 4, pilot (after app integration; a dev run of the full RQ1 session with the reserved session number 90, never
+analysed):
+```powershell
+python -m benchkit phase2-run -d <device_id> -k 90 --mode factorial --models mobilenetv3_large_imagenet efficientdet_lite0_coco --install --dev
+python -m benchkit rq1-pilot-bounds data/raw/phase2/dev/<device_id>
+```
+Paste the printed `p95_bound_ms` mapping into `benchmark-spec/protocol-adaptive.yaml`, date it in ADR-0019, then
+`python -m benchkit export-protocol` and rebuild the APK. Run the pilot on each campaign device before its s01.
+
+Step 5, campaign (8 sessions per device; heat blocks run last in each session; non-heat runs wait for ≤ 30 °C):
+```powershell
+python -m benchkit phase2-run -d <device_id> -k 1 --mode factorial --models mobilenetv3_large_imagenet efficientdet_lite0_coco
+python -m benchkit rq1-analyze
+```

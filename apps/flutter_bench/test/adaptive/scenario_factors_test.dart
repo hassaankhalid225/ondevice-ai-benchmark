@@ -79,6 +79,73 @@ void main() {
       expect(() => AdaptiveParams.fromProtocol(tbd, dev: false), throwsStateError);
     });
 
+    test('per-device bounds, threads_after rule string and heat targets (ADR-0019)', () {
+      final q = <String, dynamic>{
+        'version': '2.0.0',
+        'factors': {
+          'drift': {
+            'variants': {
+              'thread_default': {'threads_after': 'swap_1_4'},
+            },
+          },
+          'heat': {'target_thermal_status': 'moderate', 'target_battery_temp_c': 38, 'preheat_max_seconds': 600},
+        },
+        'requirement': {
+          'p95_bound_ms': {
+            'model_a': {'dev-x': 85, 'dev-y': 140},
+            'model_b': 60,
+          },
+        },
+      };
+      final p = AdaptiveParams.fromProtocol(q, dev: true);
+      expect(p.driftThreadsAfter, isNull); // rule: 1 -> 4, otherwise -> 1
+      expect(p.heatTargetBatteryTempC, 38);
+      expect(p.preheatMaxSeconds, 600);
+      expect(p.heatTargetThermalStatus, 'moderate');
+      expect(p.requirementBoundMs('model_a', 'dev-x'), 85);
+      expect(p.requirementBoundMs('model_a', 'dev-y'), 140);
+      expect(p.requirementBoundMs('model_a', 'dev-z'), isNull);
+      expect(p.requirementBoundMs('model_a'), isNull);
+      expect(p.requirementBoundMs('model_b', 'dev-x'), 60); // model-wide bound applies to every device
+    });
+
+    test('factorial runs check only the P2-RQ1 parameters', () {
+      final q = <String, dynamic>{
+        'version': '2.0.0',
+        'models': ['model_a'],
+        'requirement': {
+          'p95_bound_ms': {'model_a': 80},
+        },
+        'factors': {
+          'heat': {'target_battery_temp_c': 38},
+          'onset': {
+            'rq2_rq3': {'at_iteration': null},
+          },
+        },
+        'rq1': {'measure_iterations': 200},
+        'planner': {'algorithm': null, 'discount': null},
+      };
+      expect(unresolvedFor(q, 'factorial'), isEmpty);
+      expect(unresolvedFor(q, 'run'), containsAll(['planner.algorithm', 'factors.onset.rq2_rq3.at_iteration']));
+      expect(AdaptiveParams.fromProtocol(q, dev: false, mode: 'factorial').protocolVersion, '2.0.0');
+      expect(() => AdaptiveParams.fromProtocol(q, dev: false, mode: 'run'), throwsStateError);
+      final heatTbd = Map<String, dynamic>.from(q)
+        ..['factors'] = {
+          'heat': {'target_battery_temp_c': null},
+        };
+      expect(unresolvedFor(heatTbd, 'factorial'), ['factors.heat.target_battery_temp_c']);
+      final modelTbd = Map<String, dynamic>.from(q)..['models'] = [null];
+      expect(unresolvedFor(modelTbd, 'factorial'), ['models[0]']);
+    });
+
+    test('thermal status ordering', () {
+      expect(thermalAtOrAbove('moderate', 'moderate'), isTrue);
+      expect(thermalAtOrAbove('severe', 'moderate'), isTrue);
+      expect(thermalAtOrAbove('light', 'moderate'), isFalse);
+      expect(thermalAtOrAbove(null, 'moderate'), isFalse);
+      expect(thermalAtOrAbove('unknown', 'moderate'), isFalse);
+    });
+
     test('1.0.0 layout still parses (fallback)', () {
       final old = <String, dynamic>{
         'version': '1.0.0',

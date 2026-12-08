@@ -1,0 +1,51 @@
+# Phase 2 model registry (ADR-0016, ADR-0019). Official pretrained models only; binaries are not committed.
+# models/manifest.yaml (Phase 1 stubs) is part of the Phase 1 freeze and is not changed.
+# Never change an entry silently: a new file means a new id or variant, plus an ADR.
+#
+# Reproduce: python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration
+# The script downloads, checks every SHA-256 below that is fixed, converts MobileNetV3, runs the sanity check and writes
+# models/phase2/export-lock.json. `sha256: null` = to be filled from the author's export-lock.json before the campaign
+# (converter output can differ between TensorFlow versions; the version used is recorded with the hash).
+models:
+  - id: mobilenetv3_large_imagenet
+    task: image_classification
+    dataset: ImageNet-1k (weights); inputs are COCO val2017 images (models/inputs-phase2.yaml)
+    input: { shape: [1, 224, 224, 3], dtype: float32, range: "0..255 RGB; the graph rescales to [-1, 1] itself (Keras include_preprocessing=True)" }
+    output: { shape: [1, 1000], dtype: float32, meaning: "softmax over the 1000 ImageNet classes (no background class)" }
+    weights:
+      url: https://storage.googleapis.com/tensorflow/keras-applications/mobilenet_v3/weights_mobilenet_v3_large_224_1.0_float.h5
+      sha256: 9bd517bb07585a1c9ae70654e21b8384827e9aa9cbd1ca47721eb0f3d0fad33c
+    variants:
+      fp32:
+        file: mobilenetv3_large_imagenet_fp32.tflite
+        conversion: "tf.lite.TFLiteConverter.from_keras_model, no optimizations"
+        sha256: null          # author's export (TODO); a container export with TensorFlow 2.22.0 / Python 3.13 gave 647b1be1cfc5c895f95f5f874db09cb9fd2790bdda43b8efdc8dfb0417f7cb4f, 21,961,836 B
+        sanity: "top-1 'military uniform' (p = 0.862) on the TensorFlow example image grace_hopper.jpg (container export, 2026-12-09)"
+      int8:
+        file: mobilenetv3_large_imagenet_int8.tflite
+        conversion: "full-integer post-training quantization (TFLITE_BUILTINS_INT8, uint8 input/output), representative set = the 100 COCO calibration images"
+        sha256: null          # TODO: needs the COCO calibration images (author's PC)
+    source: "Keras Applications MobileNetV3Large (Howard et al. 2019) with the official ImageNet weights file"
+    license: "Apache-2.0 (Keras Applications; TODO verify the weights file licence statement before publishing the APK)"
+    paper: howard2019searching
+
+  - id: efficientdet_lite0_coco
+    task: object_detection
+    dataset: COCO 2017
+    input: { shape: [1, 320, 320, 3], dtype: uint8, quantization: { scale: 0.0078125, zero_point: 127 } }
+    output:                                    # read by index; tensor names are StatefulPartitionedCall:N
+      - { index: 0, shape: [1, 25, 4], meaning: "boxes (ymin, xmin, ymax, xmax), normalised" }
+      - { index: 1, shape: [1, 25], meaning: "class ids (COCO label map)" }
+      - { index: 2, shape: [1, 25], meaning: "scores" }
+      - { index: 3, shape: [1], meaning: "number of detections" }
+    variants:
+      int8:                                    # the only official file with NMS in the graph (no fp32 counterpart, ADR-0019)
+        file: efficientdet_lite0_coco_int8.tflite
+        sha256: 2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b
+        size_bytes: 4563519
+        urls:                                  # same SHA-256 from both: Kaggle (docs/phase2/model-candidates.md, 2026-12-02), storage.googleapis.com (2026-12-09)
+          - https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite
+          - https://www.kaggle.com/api/v1/models/tensorflow/efficientdet/tfLite/lite0-detection-metadata/1/download
+    source: "TensorFlow Hub / Kaggle Models tensorflow/efficientdet/tfLite/lite0-detection-metadata/1 (Tan et al. 2020)"
+    license: "TODO verify (model page states the licence; record it here before publishing the APK)"
+    paper: tan2020efficientdet

@@ -3,7 +3,9 @@
 ///   assets/adaptive/campaign.json   ← best_static / oracle per device × model (`benchkit campaign-config`)
 ///   assets/kb/knowledge_base.json   ← `benchkit knowledge-base`
 ///
-/// Pre-registration guard: if any protocol parameter is still null (TBD), a campaign run is refused.
+/// Pre-registration guard: if a protocol parameter the run mode uses is still null (TBD), a campaign run is
+/// refused. P2-RQ1 factorial runs need only the parameters in [factorialScope] (ADR-0019), so they can run
+/// before the P2-RQ2/RQ3 parameters (planner, detector, envelope) are calibrated; every other mode needs all.
 /// Development runs (`dev=true`) use the clearly labelled [devDefaults] and stamp
 /// `protocol_version: "1.0.0-dev"`, which fails the result schema, so such data can never be
 /// validated into data/raw.
@@ -47,6 +49,30 @@ List<String> unresolvedParameters(Object? node, [String prefix = '']) {
   return out;
 }
 
+/// Protocol paths a P2-RQ1 factorial run depends on (prefix match on [unresolvedParameters] paths).
+const List<String> factorialScope = [
+  'models', 'inputs', 'requirement.p95_bound_ms', 'factors.drift', 'factors.heat', 'factors.load', 'rq1',
+];
+
+/// TBD paths that block a campaign run in [mode] (`factorial` checks only [factorialScope]).
+List<String> unresolvedFor(Map<String, dynamic> proto, String mode) {
+  final all = unresolvedParameters(proto);
+  if (mode != 'factorial') return all;
+  return [
+    for (final p in all)
+      if (factorialScope.any((s) => p == s || p.startsWith('$s.') || p.startsWith('$s['))) p
+  ];
+}
+
+const List<String> thermalStatusOrder = ['none', 'light', 'moderate', 'severe', 'critical', 'emergency', 'shutdown'];
+
+/// True if PowerManager thermal status [status] is at or above [target] (unknown names count as below).
+bool thermalAtOrAbove(String? status, String target) {
+  final s = thermalStatusOrder.indexOf(status ?? 'none');
+  final t = thermalStatusOrder.indexOf(target);
+  return s >= 0 && t >= 0 && s >= t;
+}
+
 class AdaptiveParams {
   final String protocolVersion; // e.g. "2.0.0" or "2.0.0-dev"
   final bool dev;
@@ -59,13 +85,21 @@ class AdaptiveParams {
   final int? bgWindowStart, bgWindowEnd;
   final int? threadDriftAt;
 
-  /// `factors.drift.variants.thread_default.threads_after` (null: 1 → 4, otherwise → 1).
+  /// `factors.drift.variants.thread_default.threads_after`: a number, or null for the rule `swap_1_4`
+  /// (1 → 4, otherwise → 1; ADR-0019).
   final int? driftThreadsAfter;
+
+  /// Heat factor (`factors.heat`): the preheat ends at [heatTargetThermalStatus] on API >= 29, at
+  /// [heatTargetBatteryTempC] (battery temperature) on API < 29, or after [preheatMaxSeconds].
+  final String heatTargetThermalStatus;
+  final double? heatTargetBatteryTempC;
+  final int preheatMaxSeconds;
 
   /// P2-RQ1 factorial runs: measured iterations after the 20 warm-up iterations (`rq1.measure_iterations`).
   final int rq1MeasureIterations;
 
-  /// Requirement bound per model (`requirement.p95_bound_ms`), ms; empty while TBD.
+  /// Requirement bounds (`requirement.p95_bound_ms`), ms, keyed `model` (all devices) or `model|device_id`
+  /// (ADR-0019: one bound per device × model); empty while TBD.
   final Map<String, double> p95BoundMs;
   final int pssEveryN, thermalEveryN, bgCpuEveryN;
   final int energySampleMs;
@@ -87,6 +121,9 @@ class AdaptiveParams {
     required this.bgWindowEnd,
     required this.threadDriftAt,
     this.driftThreadsAfter,
+    this.heatTargetThermalStatus = 'moderate',
+    this.heatTargetBatteryTempC,
+    this.preheatMaxSeconds = 900,
     this.rq1MeasureIterations = 100,
     this.p95BoundMs = const {},
     required this.pssEveryN,
@@ -97,8 +134,10 @@ class AdaptiveParams {
     required this.campaign,
   });
 
-  /// Requirement bound for [modelId] in ms, or null while it is not fixed (TBD).
-  double? requirementBoundMs(String modelId) => p95BoundMs[modelId];
+  /// Requirement bound for [modelId] on [deviceId] in ms (device-specific first, then model-wide), or null
+  /// while it is not fixed (TBD).
+  double? requirementBoundMs(String modelId, [String? deviceId]) =>
+      (deviceId == null ? null : p95BoundMs['$modelId|$deviceId']) ?? p95BoundMs[modelId];
 
   /// best_static config id for (device, model), from the calibration sweep.
   String? bestStatic(String deviceId, String modelId) =>
@@ -112,20 +151,21 @@ class AdaptiveParams {
     return out;
   }
 
-  static Future<AdaptiveParams> load({required bool dev, AssetBundle? bundle}) async {
+  static Future<AdaptiveParams> load({required bool dev, String mode = 'run', AssetBundle? bundle}) async {
     final b = bundle ?? rootBundle;
     final proto = jsonDecode(await b.loadString('assets/adaptive/protocol.json')) as Map<String, dynamic>;
     Map<String, dynamic> campaign = {};
     try {
       campaign = jsonDecode(await b.loadString('assets/adaptive/campaign.json')) as Map<String, dynamic>;
     } catch (_) {}
-    return fromProtocol(proto, campaign: campaign, dev: dev);
+    return fromProtocol(proto, campaign: campaign, dev: dev, mode: mode);
   }
 
-  static AdaptiveParams fromProtocol(Map<String, dynamic> proto, {Map<String, dynamic> campaign = const {}, required bool dev}) {
-    final tbd = unresolvedParameters(proto);
+  static AdaptiveParams fromProtocol(Map<String, dynamic> proto,
+      {Map<String, dynamic> campaign = const {}, required bool dev, String mode = 'run'}) {
+    final tbd = unresolvedFor(proto, mode);
     if (tbd.isNotEmpty && !dev) {
-      throw StateError('Protocol has unresolved (TBD) parameters; campaign run refused: ${tbd.join(', ')}');
+      throw StateError('Protocol has unresolved (TBD) parameters for mode $mode; campaign run refused: ${tbd.join(', ')}');
     }
     num p(Map<String, dynamic>? m, String key) => (m?[key] as num?) ?? devDefaults[key]!;
 
@@ -141,8 +181,9 @@ class AdaptiveParams {
     final window = (onset?['load_window_rq2_rq3'] ?? bg?['window']) as Map<String, dynamic>?;
     final inj = (onset?['rq2_rq3'] ??
         ((scenarios?['drift_injected'] as Map?)?['injections'] as Map?)?['thread_default']) as Map?;
-    final threadsAfter =
-        ((((factors?['drift'] as Map?)?['variants'] as Map?)?['thread_default'] as Map?)?['threads_after'] as num?)?.toInt();
+    final threadsAfterRaw = (((factors?['drift'] as Map?)?['variants'] as Map?)?['thread_default'] as Map?)?['threads_after'];
+    final threadsAfter = threadsAfterRaw is num ? threadsAfterRaw.toInt() : null; // 'swap_1_4' → rule
+    final heat = factors?['heat'] as Map<String, dynamic>?;
     final rq1 = proto['rq1'] as Map<String, dynamic>?;
     final bounds = (proto['requirement'] as Map?)?['p95_bound_ms'];
     final monitor = proto['monitor'] as Map<String, dynamic>?;
@@ -175,10 +216,11 @@ class AdaptiveParams {
       bgWindowEnd: (window?['end_iteration'] as num?)?.toInt() ?? (dev ? 2 * iterations ~/ 3 : null),
       threadDriftAt: (inj?['at_iteration'] as num?)?.toInt() ?? (dev ? iterations ~/ 3 : null),
       driftThreadsAfter: threadsAfter,
+      heatTargetThermalStatus: heat?['target_thermal_status'] as String? ?? 'moderate',
+      heatTargetBatteryTempC: (heat?['target_battery_temp_c'] as num?)?.toDouble(),
+      preheatMaxSeconds: (heat?['preheat_max_seconds'] as num?)?.toInt() ?? 900,
       rq1MeasureIterations: p(rq1, 'measure_iterations').toInt(),
-      p95BoundMs: bounds is Map
-          ? {for (final e in bounds.entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()}
-          : const {},
+      p95BoundMs: bounds is Map ? _flattenBounds(bounds) : const {},
       pssEveryN: (monitor?['pss_every_n_iterations'] as num?)?.toInt() ?? 10,
       thermalEveryN: (monitor?['thermal_every_n_iterations'] as num?)?.toInt() ?? 10,
       bgCpuEveryN: (monitor?['bg_cpu_every_n_iterations'] as num?)?.toInt() ?? 10,
@@ -187,4 +229,14 @@ class AdaptiveParams {
       campaign: campaign,
     );
   }
+
+  /// `{model: ms}` or `{model: {device_id: ms}}` → `{model: ms, model|device_id: ms}`.
+  static Map<String, double> _flattenBounds(Map bounds) => {
+        for (final e in bounds.entries)
+          if (e.value is num)
+            '${e.key}': (e.value as num).toDouble()
+          else if (e.value is Map)
+            for (final d in (e.value as Map).entries)
+              if (d.value is num) '${e.key}|${d.key}': (d.value as num).toDouble(),
+      };
 }

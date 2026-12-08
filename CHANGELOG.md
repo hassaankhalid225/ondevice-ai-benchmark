@@ -3,6 +3,28 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-09 (later): P2-RQ1 pre-registration (ADR-0019)
+
+### Decisions
+- ADR-0019 (under the author's delegation, review pending): official models (EfficientDet-Lite0 int8 with NMS;
+  MobileNetV3-Large ImageNet fp32 + int8), 50 + 100 COCO val2017 images by a fixed rule, RQ1 configurations, 200
+  iterations × 8 sessions, drift `swap_1_4`, 4 stressor threads, heat target rule for API < 29, heat blocks last with
+  a battery start gate, requirement bound per device × model from a pilot (1.5 × p95, rounded up to 5 ms).
+
+### Added
+- `models/manifest-phase2.yaml`; `models/scripts/export_phase2_models.py` (download + SHA-256 check, MobileNetV3
+  conversion, sanity check, export lock); `models/scripts/fetch_coco_inputs.py` (selection rule, licences, hashes)
+  with tests.
+- `benchkit rq1-pilot-bounds`; per-device bounds in `rq1`; mode-scoped TBD guard (`unresolved_for`).
+- Runner: block order with heat last, battery start gate before non-heat runs, `rq1.configs` per model as default.
+- App: factorial runs check only RQ1 parameters; bound per device × model; preheat ends at the battery-temperature
+  target below Android 10 and logs a temperature curve.
+
+### Changed
+- `protocol-adaptive.yaml` 2.0.0 draft: 11 TBDs filled (33 → 22; RQ1 needs 2, both from dev runs by dated rules).
+- Harness contract §7, EXP-003 §10 (checklist and the author's PC steps), models README, Phase 2 paper evaluation
+  section (AI-draft).
+
 ## 2026-12-09: Co-author's three RQs adopted; P2-RQ1 factorial pipeline
 
 ### Decisions

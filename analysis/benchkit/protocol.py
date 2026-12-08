@@ -31,6 +31,19 @@ def unresolved_parameters(node: Any, prefix: str = "") -> list[str]:
     return found
 
 
+# Protocol paths a P2-RQ1 factorial run depends on (ADR-0019); mirrors `factorialScope` in the Flutter app.
+FACTORIAL_SCOPE = ("models", "inputs", "requirement.p95_bound_ms", "factors.drift", "factors.heat", "factors.load",
+                   "rq1")
+
+
+def unresolved_for(protocol: dict, mode: str) -> list[str]:
+    """TBD paths that block a campaign run in ``mode``: ``factorial`` checks only FACTORIAL_SCOPE, other modes all."""
+    found = unresolved_parameters(protocol)
+    if mode != "factorial":
+        return found
+    return [p for p in found if any(p == s or p.startswith((f"{s}.", f"{s}[")) for s in FACTORIAL_SCOPE)]
+
+
 def is_phase2(protocol_version: str) -> bool:
     """Phase 2 records use protocol major version >= 1; Phase 1 used 0.x. Never pool the two (ADR-0011)."""
     return int(str(protocol_version).split(".", 1)[0]) >= 1

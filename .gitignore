@@ -5,6 +5,10 @@ models/**/*.onnx
 models/**/*.pt
 models/**/*.h5
 models/cache/
+models/phase2/
+# Phase 2 COCO inputs: fetched and verified by models/scripts/fetch_coco_inputs.py (models/inputs-phase2.yaml)
+assets/inputs-phase2/
+apps/flutter_bench/assets/inputs-phase2/
 
 # --- processed data is regenerated ---
 data/processed/*

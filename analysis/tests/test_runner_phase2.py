@@ -148,3 +148,39 @@ def test_protocol_cells_resolve_from_the_adaptive_protocol():
     proto = load_adaptive_protocol()
     assert rp.protocol_cells(proto, "required") == ["steady", "drift", "heat", "load", "drift+heat", "drift+load", "heat+load"]
     assert rp.protocol_cells(proto, "all")[-1] == "drift+heat+load"
+
+
+def test_factorial_blocks_heat_last_and_per_model_configs():
+    cells = ["steady", "drift", "heat", "load", "drift+heat", "drift+load", "heat+load"]
+    cfgs = {"a": ["cpudef_fp32_dart", "cpu4_fp32_native"], "b": ["cpudef_int8_dart", "gpu_int8_native", "cpu1_int8_native"]}
+    out = rp.factorial_cells(["a", "b"], cfgs, cells, 3, 20270201)
+    assert len(out) == 7 * 2 + 7 * 3
+    heat = [rp.is_heat(c) for c in out]
+    first_heat = heat.index(True)
+    assert not any(heat[:first_heat]) and all(heat[first_heat:])           # heat blocks after all others
+    blocks = [(c.model, c.scenario) for c in out]
+    for i in range(1, len(blocks)):                                          # contiguous model x cell blocks
+        if blocks[i] != blocks[i - 1]:
+            assert blocks[i] not in blocks[:i]
+    assert {c.config_id for c in out if c.model == "b"} == set(cfgs["b"])
+    mixed = rp.factorial_cells(["a", "b"], cfgs, cells, 3, 20270201, heat_last=False)
+    assert sorted(map(repr, mixed)) == sorted(map(repr, out))
+    with pytest.raises(ValueError):
+        rp.factorial_cells(["a", "c"], cfgs, cells, 1, 1)                   # no configs for model c
+
+
+def test_wait_until_cool_polls_until_at_or_below_limit():
+    temps = iter([33.0, 31.5, 30.0])
+    slept = []
+    t, waited = rp.wait_until_cool("s", 30.0, poll_s=30, read=lambda _s: next(temps), sleep=slept.append)
+    assert t == 30.0 and waited == 60 and slept == [30, 30]
+    t, waited = rp.wait_until_cool("s", 30.0, poll_s=30, max_wait_s=60, read=lambda _s: 40.0, sleep=lambda _x: None)
+    assert t == 40.0 and waited == 60                                        # gives up, starts anyway
+    assert rp.wait_until_cool("s", 30.0, read=lambda _s: None, sleep=lambda _x: None) == (None, 0.0)
+
+
+def test_battery_temp_parses_dumpsys(monkeypatch):
+    class R:
+        stdout = "Current Battery Service state:\n  level: 77\n  temperature: 285\n  technology: Li-poly\n"
+    monkeypatch.setattr(rp, "run_adb", lambda *a, **k: R())
+    assert rp.battery_temp_c("s") == 28.5

@@ -100,7 +100,7 @@ class AdaptiveRunner {
     if (factorial && (spec.configId == null || spec.controller != 'fixed' || !ScenarioFactors.isCellName(spec.scenario))) {
       throw ArgumentError('factorial mode needs --es controller fixed, a config_id and a factor cell as scenario');
     }
-    final bound = params.requirementBoundMs(spec.modelId);
+    final bound = params.requirementBoundMs(spec.modelId, deviceId);
     final runId = '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-${math.Random().nextInt(1 << 32).toRadixString(16)}';
 
     final writer = RecordWriter(
@@ -572,25 +572,43 @@ class AdaptiveRunner {
     }
   }
 
-  /// Returns the injection detail: how the preheat ended and the battery temperature before/after.
-  /// Below API 29 thermal status is always "none" (dev test 2026-12-02), so the preheat runs its full
-  /// 900 s there and the battery temperature is the only thermal evidence.
+  /// Heat factor (protocol `factors.heat`, ADR-0019): CPU burn in the :stress process until the target, then
+  /// the run starts. API >= 29: thermal status at or above `target_thermal_status`. API < 29 (thermal status is
+  /// always "none" there, dev test 2026-12-02): battery temperature >= `target_battery_temp_c`; while that is
+  /// TBD (dev runs) the burn runs the full `preheat_max_seconds`. Returns the injection detail: how the preheat
+  /// ended and the battery temperature every 60 s (`curve`), from which the API < 29 target is fixed.
   Future<String> _preheat() async {
+    final api = await SystemMetrics.getApiLevel();
+    final useStatus = api >= 29;
+    final target = params.heatTargetBatteryTempC;
     final t0 = (await PlatformBridge.battery()).tempC;
+    final curve = <String>['0:${t0 ?? 'na'}'];
     await PlatformBridge.startStress(math.max(params.stressThreads, 4));
     final sw = Stopwatch()..start();
     var ended = 'timeout';
-    while (sw.elapsed.inSeconds < 900) {
-      final t = await SystemMetrics.getThermalStatus();
-      if (t == 'moderate' || t == 'severe' || t == 'critical') {
-        ended = t;
+    var nextMark = 60;
+    while (sw.elapsed.inSeconds < params.preheatMaxSeconds) {
+      final temp = (await PlatformBridge.battery()).tempC;
+      if (sw.elapsed.inSeconds >= nextMark) {
+        curve.add('${sw.elapsed.inSeconds}:${temp ?? 'na'}');
+        nextMark += 60;
+      }
+      if (useStatus) {
+        final t = await SystemMetrics.getThermalStatus();
+        if (thermalAtOrAbove(t, params.heatTargetThermalStatus)) {
+          ended = t;
+          break;
+        }
+      } else if (target != null && temp != null && temp >= target) {
+        ended = 'battery>=${target}C';
         break;
       }
       await Future<void>.delayed(const Duration(seconds: 5));
     }
     await PlatformBridge.stopStress();
     final t1 = (await PlatformBridge.battery()).tempC;
-    return 'preheated ${sw.elapsed.inSeconds} s, ended: $ended, battery ${t0 ?? 'na'} -> ${t1 ?? 'na'} C';
+    return 'preheated ${sw.elapsed.inSeconds} s, ended: $ended, api $api, battery ${t0 ?? 'na'} -> ${t1 ?? 'na'} C, '
+        'curve ${curve.join(' ')}';
   }
 }
 

@@ -1,5 +1,5 @@
 \section{Evaluation design}\label{sec:evaluation}
-% Derived from benchmark-spec/protocol-adaptive.yaml (v2.0.0, draft) and ADR-0011..0014, ADR-0016, ADR-0018.
+% Derived from benchmark-spec/protocol-adaptive.yaml (v2.0.0, draft) and ADR-0011..0014, ADR-0016, ADR-0018, ADR-0019.
 % Fill TBDs only after the protocol is frozen.
 
 \subsection{Devices and apps}
@@ -7,8 +7,12 @@
 \todo{Device table: N devices across entry/mid/high tiers (docs/04-device-matrix.md), with SoC, RAM, Android
 version and energy probe result.} Release builds only. Unlike Phase 1, which used untrained stand-in graphs and
 synthetic inputs, Phase 2 uses the official pretrained models and real COCO val2017 images (ADR-0016).
-\todo{Model ids, sources, hashes and licences from models/manifest-phase2.yaml; image selection rule.} A second build links a different LiteRT release to inject runtime-version drift.
-\todo{Name the version once it is confirmed to load.}
+Classification uses MobileNetV3-Large with the official ImageNet weights, in FP32 and in an INT8 variant
+calibrated on 100 COCO images that are not test images. Detection uses the official EfficientDet-Lite0 file,
+which exists only in INT8 with non-maximum suppression inside the graph, so detection has no precision choice.
+The 50 test images are the first COCO val2017 images, in id order, that have a licence allowing redistribution,
+at least one non-crowd object and a plain RGB JPEG encoding; the apps decode the original files.
+\todo{Hashes and licences from models/manifest-phase2.yaml once the models are exported on the author's PC.}
 
 \subsection{Controllers}
 % AI-draft
@@ -27,14 +31,22 @@ Calibration sessions are never reused as evaluation sessions.
 \subsection{Uncertainty factors and cells}
 % AI-draft
 Three factors are switched on or off: \emph{drift} (U1: the interpreter's thread setting changes behind the
-app, or a separate build links another runtime version), \emph{heat} (U3: the device is pre-heated before the
+app, from one thread or the plugin default to four, otherwise to one; it acts only on CPU configurations, so the
+GPU configurations are a negative control), \emph{heat} (U3: the device is pre-heated before the
 run) and \emph{load} (U3: a CPU stressor runs in a separate process). Device heterogeneity (U2) is the device
 factor. The cells are steady, each single factor and the three pairs (drift+heat, drift+load, heat+load); the
 triple is optional. For RQ1, fixed configurations run in every cell with the factors active for the whole run;
 for RQ2 and RQ3, the factors start at a known inference, which is the ground truth for attribution and delay.
-The requirement is a p95 bound on end-to-end latency per model.
-\todo{Bound per model, onset, stressor size and heat target (battery temperature below Android 10) from the
-frozen protocol.}
+For RQ1, each model runs in four fixed configurations: the default path, and CPU with one and with four
+threads and GPU, the last three with native pre-processing. Each run has 20 warm-up and 200 measured inferences.
+Within a session, blocks with heat run after all other blocks, because a heated phone cannot be cooled quickly,
+and every other run starts only when the battery is at or below 30\,\textdegree C. The stressor uses four
+threads, half of the cores of the registered phones.
+The requirement is a p95 bound on end-to-end latency per device and model: 1.5 times the p95 of the default
+configuration in the steady cell of a pilot session, rounded up to 5\,ms and fixed before the first analysed
+session; 1.25 and 2.0 are reported as a sensitivity check. A bound per device gives every device the same
+headroom, so a fast device does not pass every cell by construction.
+\todo{Bound values, the heat target below Android 10, and the RQ2/RQ3 onset from the frozen protocol.}
 
 \subsection{Metrics and procedure}
 % AI-draft
