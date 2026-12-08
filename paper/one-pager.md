@@ -5,6 +5,11 @@
 > GPU kernel equivalence holds in 5 of 8 configurations (EfficientDet-Lite0 runs 15–19 % slower in
 > Flutter on the Smart 7), decode slowdown reaches 11.49×, and FFI marshalling reaches 5.65 ms.
 > Use `paper/main.pdf` for two-device figures.
+>
+> **Model provenance note (2026-12-09, ADR-0016):** the three models are untrained graphs. Only
+> MobileNetV3-Large has the published architecture; "EfficientDet-Lite0" and "MobileBERT-QA" are stand-ins
+> with the same input/output signature only, and the inputs are synthetic. Detection and QA kernel and
+> end-to-end values below describe these stand-ins, not the published models.
 
 **Author:** Hassaan Khalid (BS Software Engineering, University of Sargodha)  
 **Title:** *Flutter vs. Native Android for On-Device Inference: An Empirical Benchmark on Entry-Tier Hardware*  

@@ -21,7 +21,7 @@ Evaluating two separate entry-tier SoC microarchitectures and Android OS branche
 \midrule
 Devices ($H$) & Infinix Hot~8 (Helio P22, Android 9), Infinix Smart~7 (Helio A22, Android 12) \\
 Platform ($P$) & Flutter~3.44.5 (Dart~3.12.2 AOT), Native Android (Kotlin~1.9.24, R8) \\
-Models ($M$) & MobileNetV3-L (Classif.), EfficientDet-L0 (Detect.), MobileBERT-QA \\
+Models ($M$) & Untrained graphs: MobileNetV3-L (Classif.), EfficientDet-L0 and MobileBERT-QA stand-ins (Sec.~\ref{subsec:workloads}) \\
 Precision ($Q$) & FP32 (32-bit float), INT8 (full integer quantization) \\
 Delegates ($D$) & CPU (XNNPACK), GPU (OpenCL/GLES), NNAPI (Native only) \\
 Protocol & 16 alternating sessions (8/device); 20 warm-up + 100 measured; 50 inputs \\
@@ -31,29 +31,36 @@ Baselines & 10 alternating cold launches and 2\,s settled idle PSS trials/stack 
 }
 \end{table}
 
+\subsection{Workload Graphs and Inputs}\label{subsec:workloads}
+% disclosed 2026-12-09 (ADR-0016)
+The three workloads are LiteRT flatbuffers exported from Keras code in our repository with \emph{untrained} weights; they are not the published pretrained models. (i)~MobileNetV3-L uses the MobileNetV3-Large architecture~\cite{howard2019searching} with randomly initialized weights, so its operator graph matches the published network but its outputs carry no meaning. (ii)~The detection workload, labelled EfficientDet-L0 in this paper, is a lightweight stand-in with the input and output signature of EfficientDet-Lite0 (boxes, classes, scores, count): four strided convolutions, global pooling, and three dense heads, about $0.4$\,M parameters. It is not the EfficientDet architecture~\cite{tan2020efficientdet}, and its compute is far below that of the published model. (iii)~The QA workload, labelled MobileBERT-QA, has the BERT-QA input/output signature (three $[1,384]$ token tensors in, start/end logits out) but consists of an embedding and five per-token dense layers with no transformer blocks; it is not MobileBERT~\cite{sun2020mobilebert}. We keep the original labels in the text and in the generated figures only for continuity with the released data; they denote these graphs. The 50 vision inputs are seeded synthetic $320\times320$ JPEG images (colour gradients with 3--6 geometric shapes), and the 50 text inputs are hand-written question--context pairs, not SQuAD.
+
+Pre-processing, FFI boundary, runtime packaging, start-up, and footprint measurements therefore characterize the framework pipeline, whereas kernel, end-to-end, and memory values for the detection and QA workloads describe these stand-ins and must not be read as the cost of the published models. Because the detection stand-in is much lighter than EfficientDet-Lite0, image decoding takes a larger share of its end-to-end time, which likely overstates the end-to-end detection ratio for the published model; smooth synthetic images may also decode at a different speed than natural photographs. A re-measurement with the official pretrained models and real images is planned as a separate study under a new protocol version (Section~\ref{sec:conclusion}).
+
 \subsection{Benchmark Harnesses and Parity Contract}
 Both Android applications enforce a symmetric \textit{Harness Contract}:
 \begin{itemize}
-    \item \textbf{Cryptographic Pinning and Functional Parity:} All six model flatbuffers (total $54.74$\,MB; Table~\ref{tab:models}) are verified at startup via full 64-character SHA-256 digests archived in the repository manifest, aborting on mismatch. Per-input output digests (top-1 index, box count at $\ge 0.5$ confidence, or answer token span) matched $50/50$ inputs across all $10$ mutually supported configurations on each device ($500/500$ per device; $1{,}000/1{,}000$ overall).
-    \item \textbf{Canonical Inputs and Idiomatic Codecs:} Both stacks consume the exact 50 JPEG images and 50 SQuAD token tuples sequentially. Reflecting idiomatic production practice, Flutter decodes JPEG images, resizes bilinearly, and normalizes tensors in pure Dart (\texttt{image}~4.3.0), whereas Native Android invokes framework \texttt{BitmapFactory} and \texttt{Bitmap.createScaledBitmap}.
+    \item \textbf{Cryptographic Pinning and Functional Parity:} All six model flatbuffers (total $54.74$\,MB; Table~\ref{tab:models}) are verified at startup via full 64-character SHA-256 digests archived in the repository manifest, aborting on mismatch. Per-input output digests (top-1 index, box count at $\ge 0.5$ confidence, or answer token span) matched $50/50$ inputs across all $10$ mutually supported configurations on each device ($500/500$ per device). Because the weights are untrained, this check is weak: the classification digest was class~0 and the detection digest was zero boxes in every record, so only the QA digest (seven distinct spans) could reveal a parity error. Parity of the vision pipelines rests on the shared model bytes and the harness contract, not on output agreement. % disclosed 2026-12-09 (ADR-0016)
+
+    \item \textbf{Canonical Inputs and Idiomatic Codecs:} Both stacks consume the same 50 synthetic JPEG images and 50 tokenized question--context pairs sequentially (Section~\ref{subsec:workloads}). Reflecting idiomatic production practice, Flutter decodes JPEG images, resizes bilinearly, and normalizes tensors in pure Dart (\texttt{image}~4.3.0), whereas Native Android invokes framework \texttt{BitmapFactory} and \texttt{Bitmap.createScaledBitmap}.
     \item \textbf{Timing Isolation and Release Builds:} Disk I/O, logging, and forced GC are excluded from timed sections; records buffer in RAM and flush post-run in release binaries (\texttt{flutter build apk -{}-release} and R8-minified APK).
 \end{itemize}
 
 \begin{table}[t]
-\caption{Model Specifications (8-Char SHA-256 Prefixes; Full Digests in Repo)}
+\caption{Workload Graphs, All With Untrained Weights (8-Char SHA-256 Prefixes; Full Digests in Repo). $^\dagger$Stand-in With the Published Model's Input/Output Signature Only}
 \label{tab:models}
 \centering
 \resizebox{\columnwidth}{!}{
 \begin{tabular}{lllrll}
 \toprule
-\textbf{Model} & \textbf{Input Shape} & \textbf{Prec.} & \textbf{MB} & \textbf{SHA-256} & \textbf{Source} \\
+\textbf{Graph} & \textbf{Input Shape} & \textbf{Prec.} & \textbf{MB} & \textbf{SHA-256} & \textbf{Architecture} \\
 \midrule
-MobileNetV3-L & $[1,224,224,3]$ & FP32 & 21.89 & \texttt{f924c190} & \cite{howard2019searching} \\
-MobileNetV3-L & $[1,224,224,3]$ & INT8 & 5.67  & \texttt{1d76f35a} & \cite{jacob2018quantization} \\
-EfficientDet-L0 & $[1,320,320,3]$ & FP32 & 1.62  & \texttt{70ae8c44} & \cite{tan2020efficientdet} \\
-EfficientDet-L0 & $[1,320,320,3]$ & INT8 & 0.42  & \texttt{70c5d023} & \cite{tan2020efficientdet} \\
-MobileBERT-QA & $[1,384]$       & FP32 & 20.09 & \texttt{10358b87} & \cite{sun2020mobilebert} \\
-MobileBERT-QA & $[1,384]$       & INT8 & 5.06  & \texttt{79471b95} & \cite{sun2020mobilebert} \\
+MobileNetV3-L & $[1,224,224,3]$ & FP32 & 21.89 & \texttt{f924c190} & as~\cite{howard2019searching} \\
+MobileNetV3-L & $[1,224,224,3]$ & INT8 & 5.67  & \texttt{1d76f35a} & as~\cite{howard2019searching}, PTQ~\cite{jacob2018quantization} \\
+EfficientDet-L0$^\dagger$ & $[1,320,320,3]$ & FP32 & 1.62  & \texttt{70ae8c44} & 4 conv + dense \\
+EfficientDet-L0$^\dagger$ & $[1,320,320,3]$ & INT8 & 0.42  & \texttt{70c5d023} & 4 conv + dense \\
+MobileBERT-QA$^\dagger$ & $[1,384]$       & FP32 & 20.09 & \texttt{10358b87} & emb.\ + 5 dense \\
+MobileBERT-QA$^\dagger$ & $[1,384]$       & INT8 & 5.06  & \texttt{79471b95} & emb.\ + 5 dense \\
 \bottomrule
 \end{tabular}
 }
@@ -99,7 +106,8 @@ $T_{\mathrm{cold}}$ & \texttt{cold\_start\_ms} & Force-stopped \texttt{am start 
 
 \subsection{Execution Protocol, Data Hygiene, and Statistical Analysis}
 Eight alternating sessions (odd: Flutter first; even: Native first) shuffled all 18 configurations with seed $S = 20261109 + \text{session}$, separated by mandatory 60\,s cooldowns under locked display wake-lock and radio lockdown. % corrected 2026-11-22 (ADR-0015, full audit)
-All retained records stayed at nominal thermal status (\texttt{none}) on both devices. Table~\ref{tab:exclusions} accounts for all $47{,}156$ raw records ($571$ JSONL files) and our versioned exclusions.
+On the Smart~7 (API~31), all retained records reported nominal thermal status (\texttt{none}); on the Hot~8 (API~28) the platform thermal-status API is unavailable, so the harnesses recorded \texttt{none} by default and thermal state was not observed there. % disclosed 2026-12-09 (ADR-0016)
+ Table~\ref{tab:exclusions} accounts for all $47{,}156$ raw records ($571$ JSONL files) and our versioned exclusions.
 
 \begin{table}[t]
 \caption{Raw Data Accounting and Audit Exclusion Flow}

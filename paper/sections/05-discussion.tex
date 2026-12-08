@@ -14,7 +14,8 @@ Crossing the Dart FFI boundary itself adds small absolute overhead (at most $5.6
 These measurements point to three low-friction upstream fixes for Flutter's ML ecosystem: (1)~initializing \texttt{XNNPackDelegate} with explicit topology-aware thread options inside \texttt{tflite\_flutter} rather than \texttt{nullptr}, and declaring its bundled LiteRT version transparently; (2)~offering file-backed asset loading (or freeing intermediate heap buffers cleanly) inside \texttt{Interpreter.fromAsset()}; and (3)~exposing Dart FFI NNAPI bindings alongside a reference platform-channel YUV/JPEG tensor plugin so apps retain native codec acceleration by default.
 
 \subsection{Practitioner Decision Framework}
-Table~\ref{tab:guidelines} distills our measurements on entry-tier hardware into quantitative selection rules with concrete operational thresholds.
+Table~\ref{tab:guidelines} distills our measurements on entry-tier hardware into quantitative selection rules with concrete operational thresholds. Thresholds that depend on kernel time or model size (GPU parity, break-even counts, total PSS) come from the untrained stand-in graphs and should be re-checked with the published models before use. % disclosed 2026-12-09 (ADR-0016)
+
 
 \begin{table*}[t]
 \caption{Practitioner Decision Matrix Based on Entry-Tier Empirical Thresholds}

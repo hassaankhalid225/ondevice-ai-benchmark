@@ -9,6 +9,15 @@
 
 **Status:** Release [`v0.2.0-paper1`](https://github.com/hassaankhalid225/ondevice-ai-benchmark/releases/tag/v0.2.0-paper1) (DOI [`10.5281/zenodo.24128933`](https://doi.org/10.5281/zenodo.24128933)) — Campaign EXP-001 ($N=8$ sessions on `dev-infinix-x650c`, 283 JSONL files / 23,180 kept records), reproducible `benchkit` statistical pipeline (including non-parametric TOST equivalence & single-device table formatting), and compiled **10-page IEEE paper** (`paper/main.pdf`, 31 CrossRef/PDF-verified references, zero `\todo` markers) are complete. Next: `exp-002` branch prepares controlled CPU matched-LiteRT (`1t`/`4t`), `fromFile()`/`mmap`, and second-device (`Infinix Smart 7`) runs. See [`docs/PROGRESS.md`](docs/PROGRESS.md) and [`experiments/EXP-001.md`](experiments/EXP-001.md).
 
+> **Model provenance (ADR-0016, 2026-12-09).** The Phase 1 benchmark models were exported by
+> `models/scripts/export_benchmark_models.py` with **untrained weights**. Only MobileNetV3-Large has the
+> published architecture; the "EfficientDet-Lite0" and "MobileBERT-QA" files are stand-ins that share only
+> the input/output signature. The 50 images are synthetic and the 50 QA pairs are hand-written (not SQuAD).
+> Framework-level findings (Dart decoding, FFI boundary, runtime packaging drift, start-up, footprint) do not
+> depend on the weights; kernel, end-to-end and memory values for detection and QA describe the stand-ins.
+> The corrected paper is release `v0.3.1-multidevice`. A re-measurement with the official pretrained models and
+> real images is part of Phase 2.
+
 ## Why this matters
 
 Cross-platform frameworks like Flutter now ship a large share of new mobile apps, and on-device
@@ -22,7 +31,7 @@ that evidence under a controlled, reproducible protocol.
 | Dimension | Levels |
 |---|---|
 | App platform | Flutter (Dart + `tflite_flutter`), Native Android (Kotlin + LiteRT), Native iOS (Swift + LiteRT, optional) |
-| Model / task | Image classification (MobileNetV3), Object detection (EfficientDet-Lite0), NLP (MobileBERT) |
+| Model / task (Phase 1) | Untrained LiteRT graphs: MobileNetV3-Large architecture (classification), plus two lightweight stand-ins with the input/output signatures of EfficientDet-Lite0 (detection) and MobileBERT-QA (QA), on synthetic inputs. See the note below. |
 | Precision | FP32, INT8 |
 | Delegate | CPU (XNNPACK), GPU, NNAPI (Android) / Core ML (iOS) where supported |
 | Device tier | Low-end, mid-range, high-end Android (+ one iPhone if available) |

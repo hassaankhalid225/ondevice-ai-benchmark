@@ -3,6 +3,26 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-09: Phase 1 model-provenance disclosure (v0.3.1, ADR-0016)
+
+### Paper
+- New subsection III-B "Workload Graphs and Inputs": the three models have untrained weights; the detection and
+  QA files are stand-ins with only the EfficientDet-Lite0 / MobileBERT-QA input/output signature; the inputs are
+  synthetic 320x320 JPEGs and hand-written QA pairs (not SQuAD).
+- Abstract, introduction, Table I/II, results, discussion, threats (new "Workload Validity") and conclusion
+  scoped accordingly; Table II no longer cites Tan et al. / Sun et al. as the model source.
+- Digest-parity claim scoped: classification and detection digests were constant (cls:0, det:0) in every record.
+- Hot 8 thermal status: API 28 has no thermal-status API; "none" there means not observed.
+- Future work: re-measure with official pretrained models and real images.
+- PDF recompiled (XeLaTeX): 13 pages, 0 overfull boxes. Data, analysis, figures and tables unchanged.
+
+### Fixed
+- `README.md`, `models/manifest.yaml` (descriptive fields only; files and hashes unchanged), `models/README.md`
+  and `paper/one-pager.md` now state the model provenance.
+
+### Decisions
+- ADR-0016 added to this branch (disclose and relabel now; official models in Phase 2).
+
 ## 2026-11-22: Phase 1 paper text corrections (v0.3.1, ADR-0015)
 
 ### Paper
