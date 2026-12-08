@@ -1,0 +1,88 @@
+# Phase 2 status audit
+
+**Date:** 2026-12-09 · **Branch:** `claude/determined-wozniak-5oo0e5` (from `phase2-adaptive` at `c5a5022`) ·
+**Protocol:** `protocol-adaptive.yaml` 2.0.0 (draft, 33 TBDs) · **RQs:** P2-RQ1..P2-RQ3 (ADR-0018)
+
+Audited against `AGENT_PROMPT_self_adaptive_extension.md` Tasks 1–8 and section 5, with the RQ change of
+2026-12-04 (ADR-0018). "Done" means the item exists and a test or command was run on it here. Nothing here has
+been run on a phone since 2026-12-02.
+
+## Status table
+
+| # | Item | Status | Evidence | What is missing |
+|---|---|---|---|---|
+| 1.1 | Project overview, Phase 2 section | Done | `docs/00-project-overview.md` (RQ ids updated 2026-12-09) | – |
+| 1.2 | RQs and hypotheses | Done | `docs/01-research-questions.md` (P2-RQ1..3, H-P2.1a–H-P2.3c), ADR-0018 | thresholds TBD (author) |
+| 1.3 | Roadmap milestones | Partial | `docs/05-roadmap.md` | milestones still end at the 4 Dec plan; add "RQ1 results by 31 Dec", January devices |
+| 1.4 | PROGRESS collaboration log | Done | `docs/PROGRESS.md` (entries to 2026-12-09) | – |
+| 1.5 | ADRs: scope/freeze, architecture, drift detection, energy | Done | ADR-0011..0014, plus 0015–0018 | – |
+| 1.6 | Literature: TAAS roadmap and Li 2024 | Partial | `literature/reading-list.md`, verified BibTeX, notes on the open sources | **Blocked on me:** accepted TAAS manuscript never arrived (no attachment on 4 Dec) |
+| 2 | Refined plan for the co-author | Done | `docs/phase2/refined-plan.md`; sent 2026-12-04 | superseded in its RQ part by ADR-0018 |
+| 3.1 | `protocol-adaptive.yaml` | Partial | 2.0.0 draft: factors, cells, requirement, rq1, analyze, controllers; `benchkit export-protocol` runs | 33 TBDs (**blocked on me**), model ids |
+| 3.2 | Result schema + tests | Done | schema 1.3; `analysis/tests/test_schema_v13.py`, `test_schema_v12.py` pass; Phase 1 sample still validates | – |
+| 3.3 | Harness contract, adaptive mode | Done | `benchmark-spec/harness-contract.md` §7 (2.0.0 naming, factorial mode) | – |
+| 4.1 | Runtime fingerprint | Done | `fingerprint.dart`; Hot 8 dev test 2026-12-02 | re-test after ADR-0017 fix (**blocked on me**) |
+| 4.2 | Per-stage monitor | Done | `adaptive_runner.dart`; Hot 8 dev test | – |
+| 4.3 | Native pre-processing + parity test | Partial | `integration_test/native_preprocess_parity_test.dart` | must run on device; re-run with official models |
+| 4.4 | Drift-injection build flavor | Partial | `LITERT_OVERRIDE` in `android/app/build.gradle` | never built and loaded on a phone |
+| 4.5 | Analyze: fingerprint → envelope → attribution | Partial | fingerprint first; Page-Hinkley per stage; attribution thermal/load/unknown | envelope not implemented; attribution not set-valued (U1/U3/U4/U5); no `/proc/stat` on Android 9 |
+| 4.6 | Selector with hysteresis | Done | `selector.dart`, `selector_test.dart` (pass) | device re-test |
+| 4.7 | Controllers incl. single-source | Partial | `interaction_aware`, `single_source` (no fingerprint check) in app and benchkit | single_source still gets detector attribution; no unit test of the difference |
+| 4.8 | Factor cells and factorial mode (RQ1) | Done | `scenario_factors.dart` + tests; `--es mode factorial`; schema 1.3 records | device run |
+| 4.9 | Official models and real images (ADR-0016) | Not started | candidates hash-checked (`docs/phase2/model-candidates.md`) | **Blocked on me:** detection precision, QA in or out |
+| 5.1 | `benchkit knowledge-base` | Done | `knowledge_base.py`, tests pass | rebuild for official models |
+| 5.2 | Controller comparison | Done | `phase2.compare_controllers` (interaction_aware vs default, best_static, single_source, oracle) | – |
+| 5.3 | RQ1 analysis | Done | `benchkit/rq1.py`, `rq1-analyze`, `test_rq1.py` (synthetic) | – |
+| 5.4 | RQ2 metrics (attribution accuracy, delay) | Partial | `drift_metrics` (delay, false alarms, recovery) | set-valued attribution accuracy against `injections` |
+| 5.5 | Runner (ADB orchestration) | Done | `phase2-run` modes run / calibration / factorial; `test_runner_phase2.py` | – |
+| 6.1 | Device matrix, 4–6 devices | Partial | `docs/04-device-matrix.md` | device names TODO (**blocked on me**) |
+| 6.2 | EXP log | Done | `experiments/EXP-003-adaptive.md` (§10 RQ1 plan added) | – |
+| 6.3 | ADB helpers (register, energy) | Done | `scripts/adb/register_device.py`, `energy.py` | – |
+| 7 | Paper skeleton (elsarticle) | Done | `paper-phase2/`; RQ1–RQ3 in intro, evaluation, results; compiles (13 pages, 0 undefined citations) | results are `\todo{}` |
+| 8 | Bookkeeping | Done | CHANGELOG, PROGRESS, README | – |
+
+## Percentage done
+
+Counting: each row weighs the same; Done = 1, Partial = 0.5, Not started = 0. Device-only work is not
+counted as done until it has run on a phone.
+
+| Task | Rows | Done | Partial | Not started | % |
+|---|---|---|---|---|---|
+| 1 Docs | 6 | 4 | 2 | 0 | 83 |
+| 2 Plan | 1 | 1 | 0 | 0 | 100 |
+| 3 Spec | 3 | 2 | 1 | 0 | 83 |
+| 4 App | 9 | 4 | 4 | 1 | 67 |
+| 5 Analysis | 5 | 4 | 1 | 0 | 90 |
+| 6 Devices | 3 | 2 | 1 | 0 | 83 |
+| 7 Paper skeleton | 1 | 1 | 0 | 0 | 100 |
+| 8 Bookkeeping | 1 | 1 | 0 | 0 | 100 |
+| **All** | **29** | **19** | **9** | **1** | **81** |
+
+This measures the code and documents only. No Phase 2 data exists yet: the RQ1 campaign (official models, factorial
+cells on the Hot 8 and Smart 7) has not started, so progress towards the paper's results is near 0 %.
+
+## Build health (run 2026-12-09 in the cloud container)
+
+| Check | Result |
+|---|---|
+| Python `benchkit` tests | 126 passed; `test_find_adb` fails only because the container has no `adb` |
+| `ruff check analysis` | 11 findings, all in the one-off script `analysis/auto_run_smart7.py`; package and tests clean |
+| JSON Schema | Draft 2020-12 meta-schema check passes |
+| Flutter analyzer (adaptive code, tests) | no issues |
+| Flutter tests (`test/adaptive`) | all pass, including the new factor tests |
+| Android APK builds (benchmark, adaptive), Kotlin native app | **not run**: no Android SDK in the container. Build on the author's PC |
+| `paper-phase2` | compiles with XeLaTeX + BibTeX |
+
+## Phase 1 check
+
+`git diff --name-status v0.3.0-multidevice HEAD -- paper data/raw data/processed benchmark-spec/protocol.yaml data/exclusions.yaml`
+shows no modified or deleted file. Added: 10 Phase 2 dev files under `data/raw/phase2/dev/` (allowed, ADR-0011) and
+three built PDFs in `paper/` (`c5a5022`). The tag `phase1-final` named in ADR-0011 was never created; the freeze
+point is `v0.3.0-multidevice` (`afaa30a`). The text corrections (ADR-0015, ADR-0016) live on `phase1-corrections`
+as the planned v0.3.1 release, not on this branch.
+
+## Docs out of date (found in this audit)
+- `docs/05-roadmap.md`: Phase 2 milestones end at the 4 Dec plan.
+- `docs/04-device-matrix.md`: Phase 2 device names still TODO.
+- `literature/notes/camara2026-uncertainty-interaction.md`, `docs/phase2/refined-plan.md`: use the retired RQ-A ids
+  (kept as dated records of what was sent).

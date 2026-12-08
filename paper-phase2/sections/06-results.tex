@@ -1,12 +1,17 @@
 \section{Results}\label{sec:results}
-% Only generated figures/tables (paper-phase2/figures, paper-phase2/tables from `make phase2-analyze`).
+% Only generated figures/tables (paper-phase2/figures, paper-phase2/tables from `make phase2-analyze`
+% and `benchkit rq1-analyze`). No numbers by hand.
 
-\subsection{RQ-A1: Whole-pipeline adaptation}
-\todo{Figure rqa1-end-to-end-ratio.pdf and table rqa1-end-to-end.tex; memory and energy tables. Ablation:
-adaptive with model-only space vs whole pipeline (H-A1b).}
+\subsection{RQ1: Effects of uncertainty sources, alone and in pairs}
+\todo{From the generated RQ1 tables (\texttt{benchkit rq1-analyze}): session p95 per factor cell against the bound,
+interaction contrast $I$ with bootstrap CIs and relevant interactions per pair, and whether the best static
+configuration changes across cells and devices. Report either outcome of
+H-P2.1b.}
 
-\subsection{RQ-A2: Detecting and recovering from dependency drift}
-\todo{Table rqa2-drift.tex: detection delay, false alarms, recovery. Fingerprint detection at start-up.}
+\subsection{RQ2: Attributing deviations at runtime}
+\todo{Attribution accuracy (set-valued, macro-averaged over cells), detection delay in inferences and ms after
+the known onset, false attributions per 1{,}000 inferences in steady. Fingerprint detection at start-up (H-P2.2a).}
 
-\subsection{RQ-A3: Overhead}
-\todo{Table rqa3-overhead.tex: loop overhead share and switch costs per device tier.}
+\subsection{RQ3: Interaction-aware adaptation and its cost}
+\todo{Controller comparison (default, best static, single-source, interaction-aware, oracle): requirement
+violation rate, end-to-end latency, PSS, energy per inference; loop overhead share and switch costs per device tier.}

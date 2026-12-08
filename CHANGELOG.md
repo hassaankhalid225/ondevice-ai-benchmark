@@ -3,6 +3,32 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-09: Co-author's three RQs adopted; P2-RQ1 factorial pipeline
+
+### Decisions
+- ADR-0018: Phase 2 RQs restructured as phenomenon (P2-RQ1), diagnosis (P2-RQ2) and adaptation (P2-RQ3), in the
+  co-author's wording; RQ-A1..A4 retired. Uncertainty sources U1–U5, factorial pairs, p95 requirement bound,
+  "relevant interaction" rule, analyze-step order and the single-source / interaction-aware controllers recorded.
+
+### Added
+- `protocol-adaptive.yaml` 2.0.0 (draft): factors drift / heat / load, cells, requirement, `rq1` block, analyze step.
+- Result schema 1.3 (backward compatible): `scenario_factors`, `injections`, `requirement_bound_ms`,
+  `requirement_violated`, `envelope_violation`, `uncertainty_attribution`.
+- Adaptive app: factor cells (`scenario_factors.dart`), `factorial` mode (fixed configuration in a factor cell).
+- `benchkit`: `rq1` module and `rq1-analyze` (cell p95 with bootstrap CI, interaction contrast, relevant
+  interactions, best-configuration change); `phase2-run --mode factorial`; validator rules for factorial files.
+- `docs/phase2/status-audit.md` (item-by-item audit, build health, Phase 1 check).
+- EXP-003 §10: RQ1 plan and the pending Hot 8 dev re-test.
+
+### Changed
+- Controller comparison treats `interaction_aware` (or 1.2 `adaptive`) against default, best static, single-source
+  and oracle; comparison family renamed to P2-RQ3.
+- `paper-phase2/`: introduction, evaluation, results, abstract and conclusion use RQ1–RQ3; the evaluation states
+  that Phase 2 uses official models and real images.
+
+### Fixed
+- `stats.compare_samples`: p = 1 instead of NaN when all values are tied (SciPy ≥ 1.15).
+
 ## 2026-12-02 (evening): Acting on the dev-test findings (delegated by the author)
 
 ### Paper

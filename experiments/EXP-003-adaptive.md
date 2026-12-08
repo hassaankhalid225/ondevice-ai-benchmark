@@ -138,3 +138,34 @@ Observations (dev defaults, one device, one model; engineering notes, not paper 
    as a proxy. Decision needed (shared Phase 1 code, frozen).
 9. **Detection digests are all `det:0`, as in Phase 1.** The cause is that the model files are untrained architecture
    stubs (see ADR-0016, proposed). The int8 accuracy guard is meaningless until this is resolved.
+
+## 10. P2-RQ1 factorial runs (protocol-adaptive 2.0.0, ADR-0018)
+
+### 10.1 Design
+Fixed configurations (`controller: fixed`, no loop) in the factor cells `steady`, `drift`, `heat`, `load`,
+`drift+heat`, `drift+load`, `heat+load` (triple optional). Every factor is active from iteration 0; the 20 warm-up
+iterations absorb the onset. `steady` is the re-measured Phase 1 baseline with the official models and real images.
+Outputs: `<date>_flutter_<model>_<config_id>_factorial-<cell>_s<NN>.jsonl` (schema 1.3).
+Analysis: `python -m benchkit rq1-analyze` → `data/processed/phase2/rq1_{sessions,cells,interactions,best_config}.csv`.
+
+### 10.2 Before the campaign (pre-registration ADR)
+- [ ] Official model ids registered (`models/manifest-phase2.yaml`) and real inputs (`models/inputs-phase2.yaml`).
+- [ ] `requirement.p95_bound_ms` per model (or `bound_rule`), `rq1.configs`, `rq1.measure_iterations`,
+      `rq1.sessions_per_cell`, `factors.drift.method` and `threads_after`, `factors.load.stress_threads`,
+      `factors.heat.target_battery_temp_c` (API < 29).
+- [ ] `make phase2-assets`, rebuild the adaptive APK, record its SHA-256 here.
+
+### 10.3 Dev re-test on the Hot 8 (pending; not campaign data)
+Checks the ADR-0017 fixes and the new factorial mode. From the repo root on the author's PC (PowerShell):
+```powershell
+git fetch origin; git checkout claude/determined-wozniak-5oo0e5
+cd apps/flutter_bench
+flutter build apk --release -t lib/main_adaptive.dart
+Move-Item build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-release-adaptive.apk -Force
+cd ../..
+python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 5 --models efficientdet_lite0 --controllers interaction_aware --scenarios steady heat --install --dev --cooldown 30
+python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 6 --mode factorial --models efficientdet_lite0 --config-ids cpu1_fp32_dart cpu4_fp32_dart --scenarios steady drift load drift+load --dev --cooldown 30
+```
+Expect: no `fingerprint` drift event at iteration 0; few configuration switches; `battery_temp_c` filled; eight
+factorial files whose records have `scenario_factors` matching the cell, `injections` set, threads changed in `drift`
+(cpu1 → 4, cpu4 → 1) and the stressor on in `load`. Results: (to fill).

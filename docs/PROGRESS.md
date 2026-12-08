@@ -3,10 +3,10 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-02 · **Current phase:** Phase 2 (self-adaptive extension). Set-up is complete (P2-M0, plus drafts for P2-M1–M3); the refined plan is corrected and filled, due to the co-author by **2026-12-04** · **Protocols:** v0.3.0 (Phase 1, frozen) · v1.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 17 TBDs) · **Branch:** `phase2-adaptive` (pushed up to `6f94272`; later commits local)
+**Last updated:** 2026-12-09 · **Current phase:** Phase 2 (self-adaptive extension). RQs switched to the co-author's three (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). The P2-RQ1 factorial pipeline (app + benchkit) is written and tested; no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 33 TBDs) · **Branch:** `claude/determined-wozniak-5oo0e5` (from `phase2-adaptive` `c5a5022`; pushed) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
-Phase 1 is frozen at tag `phase1-final` (= `v0.3.0-multidevice`, `afaa30a`). The checksums of 604 frozen files are in
+Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
 `docs/phase2/phase1-freeze.sha256`; verify with `sha256sum -c docs/phase2/phase1-freeze.sha256`.
 
 Phase 2 turns the static decision matrix into a self-adaptive MAPE-K loop in the Flutter app (whole-pipeline
@@ -15,31 +15,33 @@ journal paper (JSS / IST; TAAS if strong). The spec, app code, analysis pipeline
 exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
-0. [ ] **Author, urgent (before any arXiv upload or submission of the Phase 1 paper):** the three benchmark models are
-   untrained Keras stubs; "EfficientDet-L0" and "MobileBERT-QA" are not those architectures, and the inputs are
-   synthetic (ADR-0016, accepted under delegation). The disclosure is written on `phase1-corrections` (`d3c92de`:
-   Workload Graphs subsection, relabelled table, scoped digest/thermal claims, abstract 199 words). Read it, compile it
-   (no LaTeX on this PC), then tag `v0.3.1-multidevice`. **Do not use `paper_submission_bundle.zip`** (built before the fix).
-0b. [ ] **Phase 2 models:** official candidates found and hash-checked (`docs/phase2/model-candidates.md`). Decide detection
-   precision (Kaggle int8-with-NMS only, or MediaPipe pair + own NMS) and whether QA stays in EXP-003; then register new
-   ids, add the uint8 detector path, fetch 50 COCO val2017 images with licences, and re-run parity.
-0c. [ ] **Phone:** the Hot 8 has a PIN lock; unlock it and rerun the ADR-0017 check
-   (`python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 4 --models efficientdet_lite0 --controllers adaptive --scenarios steady thermal --install --dev --cooldown 30`, APK `217a00cf…`).
-   Expect: no fingerprint alarm, few switches, `battery_temp_c` filled. "Stay awake on USB" is now on (`svc power stayon usb`; undo with `svc power stayon false`).
-1. [ ] **Author:** read the corrected and filled plan (`docs/phase2/refined-plan.md`, `refined-plan-email.txt`, 2026-12-02). Accept or change the **proposals** in it: the new title, RQ-A3 (relevant interaction) / RQ-A4 (overhead), the single-source controller and the factorial pairs. Then send it to the co-author by **2026-12-04**. In the email, ask for the accepted TAAS manuscript (embargoed on White Rose).
-2. [ ] **Author:** provide `AGENT_PROMPT_self_adaptive_extension.md` (with its section 5: U1–U5, RQ-A1..A4, analyze-step order, controllers, factorial scenarios, new schema fields). It is not in the repo. The status audit (`docs/phase2/status-audit.md`) and the section 5 items wait for it. When the RQs change, write an ADR and update `docs/01-research-questions.md` and `protocol-adaptive.yaml` (still a draft).
-3. [ ] **Device check (needs a phone):**
-   - [x] 2026-12-02 on the Hot 8: APK rebuilt (idle mode + threads fix), 9 dev cells ran cleanly, energy probe done. Findings and four open decisions are in `experiments/EXP-003-adaptive.md` §9 (fingerprint expectation, Page-Hinkley false alarms, selector walking through arms, no `bg_cpu` / thermal status on Android 9);
-   - [ ] cpu2 calibration and the Smart 7 (Android 12, where thermal status exists) are still to run;
-   - run `flutter test integration_test/native_preprocess_parity_test.dart`;
-   - build with `LITERT_OVERRIDE` and check that it loads.
-
-   These decide the ADR-0012 and ADR-0013 preconditions.
-4. [ ] Fix all TBDs (`docs/01-research-questions.md`, `protocol-adaptive.yaml`) in a dated pre-registration ADR, set `status: frozen`, then run `make phase2-assets` and rebuild the APK (P2-M2). Two runbook decisions are needed too (`experiments/EXP-003-adaptive.md` TODOs):
-   - the order clause;
-   - which idle run is subtracted for "energy above idle".
-5. [x] `benchkit phase2-run` / `phase2-pull` orchestration and the app's idle-baseline mode (2026-12-02).
-6. [ ] Register mid and high tier devices (`scripts/adb/register_device.py`, `scripts/adb/energy.py probe`) (P2-M4).
+0. [ ] **Author, urgent (before any arXiv upload, Zenodo erratum or new first-contact email):** the Phase 1 models are
+   untrained stand-ins and the inputs synthetic (ADR-0016). The disclosure is rewritten and compiled on the local
+   branch `phase1-corrections-local` (`f076d63`, 13-page PDF `Khalid_Flutter_vs_Native_MultiDevice_v0.3.1.pdf`; the earlier
+   `d3c92de` was never pushed). Read the PDF, give permission to push it to `phase1-corrections`, then tag
+   `v0.3.1-multidevice` and fix the public `main` README. **Do not use `paper_submission_bundle.zip`**.
+1. [ ] **Author: Phase 2 model decisions** (`docs/phase2/model-candidates.md`): detection precision (Kaggle int8 with NMS
+   only, or MediaPipe pair + own NMS) and whether QA stays. Then: `models/manifest-phase2.yaml`, uint8 detector path,
+   50 COCO val2017 images with licences (`models/inputs-phase2.yaml`), parity re-run.
+2. [ ] **Phone (Hot 8, dev):** rebuild the adaptive APK from this branch and run the ADR-0017 re-test plus a factorial
+   smoke test (`experiments/EXP-003-adaptive.md` §10.3). Expect: no fingerprint alarm, few switches, `battery_temp_c`
+   filled, factorial files `*_factorial-<cell>_s05.jsonl` that validate apart from the `-dev` version.
+3. [ ] **Author: RQ1 pre-registration** (dated ADR before the campaign): p95 bound per model (or the bound rule),
+   `rq1.configs`, `rq1.measure_iterations`, `rq1.sessions_per_cell`, drift method per delegate and `threads_after`,
+   stressor threads, heat target on API < 29 (battery temperature). Then `make phase2-assets`, rebuild, run
+   `benchkit phase2-run --mode factorial` on the Hot 8 and Smart 7 and `benchkit rq1-analyze`.
+   **First RQ1 results are promised to the co-author by 2026-12-31.**
+4. [ ] **Ask the co-author to resend the TAAS manuscript** (his 4 Dec email had no attachment; draft saved in Gmail,
+   awaiting approval). Then re-check the plan against it (`literature/notes/camara2026-uncertainty-interaction.md`).
+5. [ ] Device checks still open from 2026-12-02: cpu2 calibration and the Smart 7 (Android 12, thermal status exists);
+   `flutter test integration_test/native_preprocess_parity_test.dart`; build with `LITERT_OVERRIDE` and check it loads.
+6. [ ] RQ2/RQ3 code (after RQ1 starts): uncertainty envelope (`analyze.envelope`), set-valued attribution
+   (`uncertainty_attribution`), single_source without attribution, RQ2 accuracy metric in benchkit.
+7. [ ] Fix the remaining TBDs (planner, detector, envelope, energy) in the pre-registration ADR, set `status: frozen`.
+   Runbook decisions: the order clause; which idle run is subtracted for "energy above idle".
+8. [ ] Register mid and high tier devices (`scripts/adb/register_device.py`, `scripts/adb/energy.py probe`) (P2-M4).
+9. [x] `benchkit phase2-run` / `phase2-pull` orchestration and the app's idle-baseline mode (2026-12-02).
+10. [x] P2-RQ1 factorial design: protocol 2.0.0 draft, schema 1.3, factorial mode in app and runner, `rq1-analyze` (2026-12-09).
 
 ## Collaboration log
 - **2026-11-20 · Co-author comments (TBD, Prof. Jialong Li, pending confirmation).**
@@ -59,12 +61,20 @@ exist. **No Phase 2 data exists yet.**
   - Phase 1 numbers corrected (ADR-0015).
   - Uncertainty framing filled from the UNISON seminar report and MODELS 2022. The TAAS full text is embargoed and was not read.
   - Title, RQ-A3/A4, the single-source controller and the factorial pairs are proposals for the author.
+- **2026-12-04 · Refined plan sent; co-author replied the same day.** He found that RQ-A1..A4 do not build on each other and
+  proposed three RQs (phenomenon, diagnosis, adaptation = Monitor, Analyze, Plan/Execute). RQ1 can start now with
+  re-measured Phase 1 data and the factorial pairs. He wrote that the accepted TAAS manuscript was attached; the email
+  has no attachment.
+- **2026-12-09 · Reply sent to the co-author.** Adopted the three RQs as written (ADR-0018); overhead reported under RQ3.
+  Promised: re-measured baseline with official models and real COCO images on the two current phones, the factorial
+  pairs with a p95 bound per model, the Analyze step in parallel, and **first RQ1 results by the end of December**, more
+  devices in January.
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist
 - [x] P2-M0 · Scope & freeze (2026-11-22)
-- [ ] P2-M1 · Refined plan to the co-author (~2026-12-05). Draft is done; slots need reading of the TAAS paper.
-- [ ] P2-M2 · Spec. Draft is done (protocol-adaptive v1.0.0, schema 1.2); TBDs must be fixed and the protocol frozen.
+- [x] P2-M1 · Refined plan to the co-author (sent 2026-12-04; RQs restructured by the co-author, ADR-0018)
+- [ ] P2-M2 · Spec. Draft is done (protocol-adaptive v2.0.0, schema 1.3); TBDs must be fixed and the protocol frozen.
 - [ ] P2-M3 · Adaptive loop, native pre-processing, drift detection/injection. Code and unit tests are done; **device verification is pending**.
 - [ ] P2-M4 · Devices registered + energy probe (4–6 devices). Scripts are ready.
 - [ ] P2-M5 · Campaign `EXP-003` (Jan 2027). Runbook is drafted.

@@ -108,7 +108,7 @@ def test_controller_comparison_recovers_constructed_effects(phase2_raw: Path):
     assert not bool(e2e.loc["best_static", "practical"])
     energy = c[(c.metric == "energy_per_inference_mj") & (c.scenario == "steady")].set_index("baseline")
     assert energy.loc["default", "ratio"] == pytest.approx(0.5, rel=0.01)
-    assert set(c["family"]) == {"RQ-A1"} and c["p_holm"].notna().all()
+    assert set(c["family"]) == {"P2-RQ3"} and c["p_holm"].notna().all()
 
 
 def test_drift_metrics(phase2_raw: Path):

@@ -1,5 +1,5 @@
 {
- "version": "1.0.0",
+ "version": "2.0.0",
  "protocol_id": "adaptive",
  "status": "draft",
  "phase1_protocol": {
@@ -7,18 +7,62 @@
   "version": "0.3.0",
   "pooling": "forbidden"
  },
+ "previous_versions": {
+  "1.0.0": "draft, never frozen; only dev data exists (protocol_version 1.0.0-dev), never analysed with 2.x"
+ },
  "platform": "flutter",
  "reference_platform": "android_native",
  "models": [
-  "mobilenetv3_large",
-  "efficientdet_lite0",
-  "mobilebert_qa"
+  null,
+  null
  ],
+ "inputs": {
+  "vision": {
+   "source": "coco_val2017",
+   "selection_rule": null,
+   "count": null,
+   "manifest": "models/inputs-phase2.yaml",
+   "cycle": "input_index = iteration mod count, same order on every run"
+  }
+ },
  "runtime": {
   "name": "litert",
   "plugin": "tflite_flutter",
   "plugin_version": "0.12.1",
   "expected_litert_version": "2.20.0"
+ },
+ "uncertainty_sources": {
+  "U1": {
+   "name": "dependency_drift",
+   "kind": "epistemic",
+   "description": "resolved LiteRT version, thread defaults or delegate availability differ from what was declared; introduced at build time, visible at runtime"
+  },
+  "U2": {
+   "name": "device_heterogeneity",
+   "kind": "epistemic",
+   "description": "SoC, GPU driver, vendor NNAPI; the device factor"
+  },
+  "U3": {
+   "name": "runtime_environment",
+   "kind": "aleatory",
+   "description": "thermal state, background load, memory pressure"
+  },
+  "U4": {
+   "name": "knowledge_model_error",
+   "kind": "epistemic",
+   "description": "profiles learned on some devices transfer imperfectly"
+  },
+  "U5": {
+   "name": "monitoring_noise",
+   "kind": "aleatory",
+   "description": "timer resolution, observer overhead"
+  }
+ },
+ "requirement": {
+  "metric": "end_to_end_ms",
+  "statistic": "p95",
+  "p95_bound_ms": null,
+  "bound_rule": null
  },
  "config_space": {
   "delegates": [
@@ -52,7 +96,7 @@
  },
  "controllers": {
   "fixed": {
-   "description": "one configuration held constant; used only in the calibration sweep"
+   "description": "one configuration held constant; calibration sweep and the P2-RQ1 factorial runs (no loop)"
   },
   "default": {
    "config_id": "cpudef_fp32_dart",
@@ -60,75 +104,117 @@
   },
   "best_static": {
    "source": "calibration_sweep",
-   "rule": "lowest median end_to_end_ms in the steady scenario per device × model, subject to constraints"
+   "rule": "lowest median end_to_end_ms in the steady cell per device × model, subject to constraints"
   },
-  "adaptive": {
-   "description": "MAPE-K loop (ADR-0012), drift detection (ADR-0013)"
+  "single_source": {
+   "description": "MAPE-K loop that reacts to latency only: no fingerprint check, no envelope, no attribution (baseline for P2-RQ3)"
+  },
+  "interaction_aware": {
+   "description": "full loop: fingerprint check, per-stage envelope, attribution to U1/U3/U4/U5 (ADR-0012, ADR-0013, ADR-0018); 1.0.0 id `adaptive`"
   },
   "oracle": {
    "source": "calibration_sweep",
-   "rule": "best feasible configuration for each scenario phase, switched on the known scenario timeline; upper bound, not deployable"
+   "rule": "best feasible configuration for each factor cell and phase, switched on the known onset timeline; upper bound, not deployable"
   }
  },
- "scenarios": {
-  "steady": {
-   "description": "no perturbation"
-  },
-  "drift_injected": {
-   "description": "dependency drift injected without informing the loop (ADR-0013)",
-   "injections": {
+ "factors": {
+  "order": [
+   "drift",
+   "heat",
+   "load"
+  ],
+  "drift": {
+   "source": "U1",
+   "method": null,
+   "variants": {
     "thread_default": {
-     "at_iteration": null,
-     "detail": "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint unchanged at start"
+     "threads_after": null,
+     "detail": "interpreter rebuilt behind the loop with a different thread setting (simulates a changed plugin default); fingerprint threads_observed changes, version does not"
     },
     "runtime_version": {
-     "at_iteration": 0,
-     "detail": "app built with the drift flavor linking a different LiteRT build; visible to the start-up fingerprint"
+     "detail": "drift build flavor links a different LiteRT build; visible to the start-up fingerprint (onset = 0)"
     }
    }
   },
-  "background_load": {
-   "description": "CPU stressor in a separate app process (:stress), fixed thread count, on during a window",
-   "stress_threads": null,
-   "window": {
+  "heat": {
+   "source": "U3",
+   "method": "preheat",
+   "target_thermal_status": "moderate",
+   "target_battery_temp_c": null,
+   "preheat_max_seconds": 900,
+   "reheat_between_sessions": true
+  },
+  "load": {
+   "source": "U3",
+   "method": "stress_process",
+   "stress_threads": null
+  },
+  "onset": {
+   "rq1": {
+    "at_measure_iteration": 0
+   },
+   "rq2_rq3": {
+    "at_iteration": null
+   },
+   "load_window_rq2_rq3": {
     "start_iteration": null,
     "end_iteration": null
    }
-  },
-  "thermal": {
-   "description": "device pre-heated before the run; thermal_status logged per iteration",
-   "preheat_until_status": "moderate",
-   "preheat_max_seconds": 900
   }
+ },
+ "cells": {
+  "required": [
+   "steady",
+   "drift",
+   "heat",
+   "load",
+   "drift+heat",
+   "drift+load",
+   "heat+load"
+  ],
+  "optional": [
+   "drift+heat+load"
+  ],
+  "naming_pattern": "^(steady|drift(\\+heat)?(\\+load)?|heat(\\+load)?|load)$"
  },
  "calibration": {
   "configs": "all_feasible",
   "warmup_iterations": 20,
   "measure_iterations": 100,
   "sessions": 3,
-  "scenarios": [
+  "cells": [
    "steady",
-   "background_load",
-   "thermal"
+   "heat",
+   "load"
   ]
+ },
+ "rq1": {
+  "controller": "fixed",
+  "configs": null,
+  "cells": "required",
+  "warmup_iterations": 20,
+  "measure_iterations": null,
+  "sessions_per_cell": null,
+  "order": "cells shuffled per session with seed order_seed_base + session; configs in the cell shuffled with the same seed",
+  "order_seed_base": 20270201,
+  "cooldown_seconds": 60,
+  "max_thermal_status_to_start": "light",
+  "device_charging": true,
+  "baseline_cell": "steady"
  },
  "evaluation": {
   "controllers": [
    "default",
    "best_static",
-   "adaptive",
+   "single_source",
+   "interaction_aware",
    "oracle"
   ],
-  "scenarios": [
-   "steady",
-   "drift_injected",
-   "background_load",
-   "thermal"
-  ],
+  "cells": "required",
   "iterations_per_run": null,
   "warmup_rule": "no iterations discarded in adaptive evaluation runs (start-up adaptation is part of the result); stage-time summaries also reported for the last 50% of each run",
   "sessions_per_cell": 8,
-  "order": "controllers × scenarios shuffled per session with seed order_seed_base + session; scenario blocks alternate first controller across sessions",
+  "order": "controllers × cells shuffled per session with seed order_seed_base + session; cell blocks alternate first controller across sessions",
   "order_seed_base": 20270101,
   "cooldown_seconds": 60,
   "max_thermal_status_to_start": "light",
@@ -169,6 +255,32 @@
   "target_false_alarms_per_1000": null,
   "grace_iterations": null,
   "offline_alternative": "cusum"
+ },
+ "analyze": {
+  "steps": [
+   "fingerprint",
+   "envelope",
+   "attribution"
+  ],
+  "envelope": {
+   "window_iterations": null,
+   "width_log_ratio": null
+  },
+  "attribution_labels": [
+   "U1",
+   "U3_thermal",
+   "U3_load",
+   "U4",
+   "U5"
+  ],
+  "observable_surrogates": {
+   "U1": "runtime_fingerprint (litert_version, lib_sha256, threads_observed, available delegates)",
+   "U3_thermal": "thermal_status (API >= 29) or battery_temp_c (API < 29)",
+   "U3_load": "bg_cpu_pct where /proc/stat is readable, else process cpu/wall ratio (Android 9 limitation, ADR-0018)"
+  },
+  "accuracy_metric": "set-valued match of attributed sources vs injected factor set, macro-averaged over cells",
+  "min_attribution_accuracy_pct": null,
+  "max_detection_delay_iterations": null
  },
  "energy": {
   "method_preference": [
@@ -212,6 +324,11 @@
     0.95,
     1.05
    ]
+  },
+  "rq1": {
+   "interaction_contrast": "I = log m(AB) - log m(A) - log m(B) + log m(steady), m = median of session medians of end_to_end_ms; bootstrap CI over sessions",
+   "relevant_interaction": "pair cell violates the requirement while neither single-factor cell does (violation: bootstrap CI lower limit of session p95 above the bound)",
+   "best_config_change": "best (lowest median) config in a cell differs from the one in steady"
   }
  }
 }

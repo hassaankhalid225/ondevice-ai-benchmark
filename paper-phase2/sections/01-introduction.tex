@@ -31,13 +31,19 @@ from what developers declared, so the app should observe what it actually runs a
 change online. We frame these sources and their interactions with the uncertainty-interaction
 vocabulary of C\'amara et al.~\cite{camara2026uncertainty,camara2026unison}. \todo{Refine after reading the full roadmap (embargoed).}
 
-We answer three research questions:
+We answer three research questions, ordered as phenomenon, diagnosis and adaptation, which follow the
+Monitor, Analyze and Plan/Execute steps of MAPE-K (ADR-0018):
 \begin{description}
-  \item[RQ-A1] How much does whole-pipeline adaptation improve latency, memory and energy compared with the
-    default and the best static configuration, across devices?
-  \item[RQ-A2] Can the app detect dependency-induced drift at runtime, and how quickly does it recover by re-adapting?
-  \item[RQ-A3] What overhead does the adaptation loop add on entry-tier devices?
+  \item[RQ1] How do runtime uncertainties (device heterogeneity, dependency drift, thermal stress, background
+    load) affect on-device inference pipelines, individually and in pairs, and which interactions cause
+    violations that single-source analysis misses?
+  \item[RQ2] Can the adaptation loop attribute an observed deviation to its source or combination of sources at
+    runtime, and how accurately and quickly?
+  \item[RQ3] Does interaction-aware adaptation improve latency, memory and energy over the default, best static,
+    and single-source adaptive configurations, and at what overhead?
 \end{description}
+Each question uses the answer to the previous one: RQ1 shows whether interactions matter, RQ2 whether they can
+be recognised at runtime, and RQ3 whether recognising them pays off.
 
 Contributions: \todo{finalise after results}
 \begin{itemize}

@@ -88,11 +88,17 @@ Before building, generate the assets with `benchkit` (Task 5): `assets/adaptive/
 ### Run
 ```powershell
 adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode run --es model efficientdet_lite0 `
-  --es controller adaptive --es scenario steady --ei session 1 --ez autorun true
+  --es controller interaction_aware --es scenario steady --ei session 1 --ez autorun true
+# P2-RQ1 factorial run (fixed configuration, factor cell, no loop; ADR-0018):
+adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode factorial --es model efficientdet_lite0 `
+  --es controller fixed --es config_id cpu4_fp32_dart --es scenario drift+load --ei session 1 --ez autorun true
 ```
-Extras: `mode` (`run`|`calibration`), `model`, `controller` (`default`|`best_static`|`adaptive`|`oracle`|`fixed`),
-`scenario`, `config_id` (calibration), `session`, `energy` (true = unplugged energy run), `dev`.
-Output: `/sdcard/Android/data/pk.edu.uos.bench.flutter_bench/files/results_phase2/*.jsonl` (schema 1.2).
+Extras: `mode` (`run`|`calibration`|`factorial`|`idle`), `model`, `controller` (`default`|`best_static`|
+`single_source`|`interaction_aware`|`oracle`|`fixed`; 1.0.0 `adaptive` still accepted), `scenario` (factor cell:
+`steady`, `drift`, `heat`, `load`, `drift+heat`, `drift+load`, `heat+load`, `drift+heat+load`; 1.0.0 names still
+accepted), `config_id` (calibration, factorial, idle), `session`, `energy` (true = unplugged energy run), `dev`.
+Output: `/sdcard/Android/data/pk.edu.uos.bench.flutter_bench/files/results_phase2/*.jsonl` (schema 1.3).
+Usually you do not launch by hand: `python -m benchkit phase2-run` (modes `run`, `calibration`, `factorial`) does it.
 
 - **Pre-registration guard:** with unresolved (`null`) protocol parameters a run is refused unless `dev=true`.
   Dev runs stamp `protocol_version: "1.0.0-dev"`, which fails the result schema, so they can never be

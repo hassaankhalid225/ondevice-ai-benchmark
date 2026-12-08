@@ -19,8 +19,9 @@ from . import ADAPTIVE_PROTOCOL_PATH
 from .protocol import is_phase2
 from .stats import compare_samples, holm
 
-BASELINES = ["default", "best_static", "oracle"]
-CONTROLLER_METRICS = {"end_to_end_ms": "RQ-A1", "pss_mb": "RQ-A1", "energy_per_inference_mj": "RQ-A1"}
+BASELINES = ["default", "best_static", "single_source", "oracle"]  # P2-RQ3 (ADR-0018)
+TREATED = ("interaction_aware", "adaptive")  # 1.2 data used the id `adaptive` for the same controller
+CONTROLLER_METRICS = {"end_to_end_ms": "P2-RQ3", "pss_mb": "P2-RQ3", "energy_per_inference_mj": "P2-RQ3"}
 RUN_KEYS = ["device_id", "model_id", "controller", "scenario", "session", "run_id"]
 
 
@@ -218,15 +219,16 @@ def session_values(df: pd.DataFrame, metric: str, *, window: str = "all") -> pd.
 def compare_controllers(df: pd.DataFrame, *, alpha: float = 0.05, min_abs_delta: float = 0.33,
                         ratio_band: tuple[float, float] = (0.95, 1.05), resamples: int = 10_000,
                         seed: int = 42, window: str = "all") -> pd.DataFrame:
-    """Adaptive vs each baseline per device × model × scenario × metric, on session values.
-    ratio = adaptive / baseline (< 1 = adaptive better for latency/memory/energy)."""
+    """Interaction-aware loop vs each baseline per device × model × cell × metric, on session values.
+    ratio = treated / baseline (< 1 = the loop is better for latency/memory/energy). The treated controller is
+    ``interaction_aware`` (schema 1.3) or ``adaptive`` (its 1.2 id); one protocol version per analysis."""
     rows = []
     for metric, family in CONTROLLER_METRICS.items():
         sv = session_values(df, metric, window=window)
         if sv.empty:
             continue
         for (dev, model, scen), g in sv.groupby(["device_id", "model_id", "scenario"]):
-            x = g.loc[g.controller == "adaptive", metric].to_numpy(dtype=float)
+            x = g.loc[g.controller.isin(TREATED), metric].to_numpy(dtype=float)
             for base in BASELINES:
                 y = g.loc[g.controller == base, metric].to_numpy(dtype=float)
                 if x.size < 2 or y.size < 2:

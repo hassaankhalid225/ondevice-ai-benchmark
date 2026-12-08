@@ -91,7 +91,7 @@ measurements. Two angles:
    runtime version or thread defaults (observed in Phase 1, ADR-0009). The app fingerprints its
    runtime and detects performance drift online, then re-adapts.
 
-Research questions RQ-A1..RQ-A3: see `docs/01-research-questions.md`. Architecture: ADR-0012.
+Research questions P2-RQ1..P2-RQ3 (phenomenon, diagnosis, adaptation; ADR-0018, which retired RQ-A1..A4): see `docs/01-research-questions.md`. Architecture: ADR-0012.
 Drift detection: ADR-0013. Energy: ADR-0014. Refined plan: `docs/phase2/refined-plan.md`.
 
 ### People
