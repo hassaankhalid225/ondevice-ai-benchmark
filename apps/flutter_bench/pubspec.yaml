@@ -29,5 +29,8 @@ flutter:
     - assets/inputs/text.jsonl
     # Phase 2 adaptive mode (small generated JSON files; see README "Adaptive mode")
     - assets/adaptive/
+    # Phase 2 official models + COCO inputs (git-ignored; `make phase2-models` copies them, ADR-0019)
+    - assets/phase2/models/
+    - assets/phase2/inputs/
     - assets/kb/
 

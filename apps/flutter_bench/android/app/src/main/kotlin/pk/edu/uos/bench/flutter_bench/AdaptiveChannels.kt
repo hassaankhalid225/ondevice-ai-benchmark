@@ -33,7 +33,8 @@ object AdaptiveChannels {
                         preprocessImage(
                             call.argument<ByteArray>("bytes")!!,
                             call.argument<Int>("size")!!,
-                            call.argument<Boolean>("int8") ?: false
+                            call.argument<String>("encoding")
+                                ?: if (call.argument<Boolean>("int8") == true) "centered_i8" else "unit_f32"
                         )
                     )
                     "runtimeLibInfo" -> result.success(runtimeLibInfo(activity))
@@ -69,34 +70,42 @@ object AdaptiveChannels {
 
     /**
      * Native pre-processing path, algorithm-identical to apps/android_native_bench
-     * Classification/DetectionTask: decode -> createScaledBitmap(filter=true) -> NHWC RGB;
-     * fp32: v / 255f, int8: v - 128. Input bytes are already in memory (t0 parity with the Dart path).
+     * Classification/DetectionTask: decode -> createScaledBitmap(filter=true) -> NHWC RGB, then the tensor
+     * encoding of the model variant (Dart `InputEncoding`, models.json): unit_f32 v / 255f, centered_i8 v - 128,
+     * raw_f32 v (0..255), raw_u8 v. Input bytes are already in memory (t0 parity with the Dart path).
      */
-    fun preprocessImage(bytes: ByteArray, size: Int, int8: Boolean): Map<String, Any> {
+    fun preprocessImage(bytes: ByteArray, size: Int, encoding: String): Map<String, Any> {
         val t0 = SystemClock.elapsedRealtimeNanos()
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         val decodeMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
         val resized = Bitmap.createScaledBitmap(bitmap, size, size, true)
         val px = IntArray(size * size)
         resized.getPixels(px, 0, size, 0, 0, size, size)
-        val tensor: Any = if (int8) {
-            val out = ByteArray(size * size * 3)
-            var i = 0
-            for (p in px) {
-                out[i++] = (((p shr 16) and 0xFF) - 128).toByte()
-                out[i++] = (((p shr 8) and 0xFF) - 128).toByte()
-                out[i++] = ((p and 0xFF) - 128).toByte()
+        val n = size * size * 3
+        val tensor: Any = when (encoding) {
+            "centered_i8", "raw_u8" -> {
+                val off = if (encoding == "centered_i8") 128 else 0
+                val out = ByteArray(n)
+                var i = 0
+                for (p in px) {
+                    out[i++] = (((p shr 16) and 0xFF) - off).toByte()
+                    out[i++] = (((p shr 8) and 0xFF) - off).toByte()
+                    out[i++] = ((p and 0xFF) - off).toByte()
+                }
+                out
             }
-            out
-        } else {
-            val out = FloatArray(size * size * 3)
-            var i = 0
-            for (p in px) {
-                out[i++] = ((p shr 16) and 0xFF) / 255.0f
-                out[i++] = ((p shr 8) and 0xFF) / 255.0f
-                out[i++] = (p and 0xFF) / 255.0f
+            "unit_f32", "raw_f32" -> {
+                val div = if (encoding == "unit_f32") 255.0f else 1.0f
+                val out = FloatArray(n)
+                var i = 0
+                for (p in px) {
+                    out[i++] = ((p shr 16) and 0xFF) / div
+                    out[i++] = ((p shr 8) and 0xFF) / div
+                    out[i++] = (p and 0xFF) / div
+                }
+                out
             }
-            out
+            else -> throw IllegalArgumentException("unknown encoding $encoding")
         }
         if (resized !== bitmap) resized.recycle()
         bitmap.recycle()

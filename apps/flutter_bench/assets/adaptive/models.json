@@ -1,0 +1,40 @@
+{
+ "source": "models/manifest-phase2.yaml",
+ "models": [
+  {
+   "id": "mobilenetv3_large_imagenet",
+   "task": "classification",
+   "input_size": 224,
+   "variants": {
+    "fp32": {
+     "asset": "assets/phase2/models/mobilenetv3_large_imagenet_fp32.tflite",
+     "sha256": null,
+     "input_encoding": "raw_f32",
+     "input_quantization": null
+    },
+    "int8": {
+     "asset": "assets/phase2/models/mobilenetv3_large_imagenet_int8.tflite",
+     "sha256": null,
+     "input_encoding": "raw_u8",
+     "input_quantization": null
+    }
+   }
+  },
+  {
+   "id": "efficientdet_lite0_coco",
+   "task": "detection",
+   "input_size": 320,
+   "variants": {
+    "int8": {
+     "asset": "assets/phase2/models/efficientdet_lite0_coco_int8.tflite",
+     "sha256": "2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b",
+     "input_encoding": "raw_u8",
+     "input_quantization": {
+      "scale": 0.0078125,
+      "zero_point": 127
+     }
+    }
+   }
+  }
+ ]
+}

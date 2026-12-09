@@ -102,6 +102,28 @@ def cmd_campaign_config(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_export_models(args: argparse.Namespace) -> int:
+    import json
+
+    from . import phase2_models as pm
+
+    manifest = pm.load_manifest(Path(args.manifest))
+    lock = json.loads(Path(args.lock).read_text(encoding="utf-8")) if args.lock else None
+    catalog, notes = pm.build_models_json(manifest, lock)
+    for n in notes:
+        print(f"Note: {n}")
+    if args.sync:
+        inputs_manifest = None
+        if pm.INPUTS_MANIFEST.exists():
+            inputs_manifest = yaml.safe_load(pm.INPUTS_MANIFEST.read_text(encoding="utf-8"))
+        else:
+            print(f"Note: {pm.INPUTS_MANIFEST} not found; input SHA-256 not checked")
+        copied = pm.sync_assets(manifest, Path(args.model_dir), Path(args.input_dir), inputs_manifest=inputs_manifest)
+        print(f"Copied {len(copied)} files into {pm.APP}")
+    _write_json(catalog, Path(args.out))
+    return 0
+
+
 def cmd_phase1_macros(args: argparse.Namespace) -> int:
     raw = load_raw(Path(args.root))
     raw = p2.select_phase1(raw)
@@ -395,6 +417,16 @@ def build_parser() -> argparse.ArgumentParser:
     rq.add_argument("--bound", action="append", metavar="MODEL[@DEVICE]=MS",
                     help="exploratory p95 bound override (repeatable); default: requirement.p95_bound_ms")
     rq.set_defaults(func=cmd_rq1_analyze)
+
+    em = sub.add_parser("export-models",
+                        help="Phase 2: models/manifest-phase2.yaml -> app models.json (+ --sync copies model/input files)")
+    em.add_argument("--manifest", default="models/manifest-phase2.yaml")
+    em.add_argument("--lock", default=None, help="export-lock.json to check against the manifest")
+    em.add_argument("--out", default="apps/flutter_bench/assets/adaptive/models.json")
+    em.add_argument("--sync", action="store_true", help="copy model files and the 50 COCO inputs into the app assets")
+    em.add_argument("--model-dir", default="models/phase2")
+    em.add_argument("--input-dir", default="assets/inputs-phase2/vision")
+    em.set_defaults(func=cmd_export_models)
 
     pb = sub.add_parser("rq1-pilot-bounds",
                         help="Phase 2 P2-RQ1: requirement bound per device x model from the pilot (ADR-0019 rule)")

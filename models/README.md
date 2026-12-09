@@ -29,4 +29,9 @@ Phase 2 uses official pretrained models and real COCO images; the Phase 1 stubs 
   (COCO id, URLs, licence, SHA-256). `--verify` re-checks the bytes later.
 - Models: `python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration`
   downloads and checks EfficientDet-Lite0, converts MobileNetV3-Large (fp32 and int8), runs a sanity check and
-  writes `models/phase2/export-lock.json`; copy its hashes into `manifest-phase2.yaml`.
+  writes `models/phase2/export-lock.json` (SHA-256, size, tensor dtypes and quantization); copy its hashes and the
+  int8 classifier's `input_quantization` into `manifest-phase2.yaml`. The script stops if that quantization is not
+  scale 1 / zero point 0, because the app feeds the pixel bytes unchanged (`raw_u8`).
+- App: `make phase2-models LOCK=models/phase2/export-lock.json` writes `apps/flutter_bench/assets/adaptive/models.json`
+  (committed) and copies the model files and the 50 evaluation images into `apps/flutter_bench/assets/phase2/`
+  (git-ignored), checking every pinned SHA-256 (models from the manifest, images from `inputs-phase2.yaml`).

@@ -3,7 +3,7 @@ PY ?= python
 BENCH = PYTHONPATH=analysis $(PY) -m benchkit
 
 .PHONY: help test lint validate summarize compare figures analyze paper clean devices check install run
-.PHONY: phase1-macros phase2-assets phase2-campaign phase2-analyze phase2-paper
+.PHONY: phase1-macros phase2-models phase2-assets phase2-campaign phase2-analyze phase2-paper
 
 help:
 	@echo "make test | lint | validate | summarize | compare | figures | analyze | devices | check | install | run | paper | clean"
@@ -53,6 +53,9 @@ clean:
 phase2-assets:   ## protocol.json + knowledge base (priors from Phase 1 raw data) → app assets
 	$(BENCH) export-protocol
 	$(BENCH) knowledge-base data/raw
+
+phase2-models:   ## manifest-phase2.yaml → app models.json; copies models/phase2/*.tflite + COCO inputs into the app
+	$(BENCH) export-models --sync $(if $(LOCK),--lock $(LOCK),)
 
 phase2-campaign: ## best_static / oracle / int8 agreement from Phase 2 calibration runs → app asset
 	$(BENCH) validate data/raw/phase2

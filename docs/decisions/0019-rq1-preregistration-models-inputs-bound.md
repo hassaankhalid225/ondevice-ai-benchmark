@@ -83,3 +83,12 @@ follow by the end of December 2026, so these must be fixed now, before any campa
   be checked before an APK with these files is published.
 - Updated: protocol 2.0.0 draft (TBDs 33 → 22, of which 2 for RQ1), app guard and preheat, benchkit runner order and
   start gate, `rq1-pilot-bounds`, EXP-003 §10, paper evaluation section (AI-draft).
+
+## Implementation note (2026-12-09, no change to the decision)
+- Input handling follows the official files: MobileNetV3 fp32 takes RGB 0..255 as float32 (`raw_f32`, the graph
+  rescales); the int8 files take the pixel bytes unchanged (`raw_u8`). For the converted int8 classifier that is
+  only correct if the calibrated input quantization is scale 1 / zero point 0; the export script stops otherwise, and
+  any other quantization would need a new encoding and an amendment here. The app checks each file's input
+  quantization against `models/manifest-phase2.yaml` at load.
+- "Integrated in both apps" above: RQ1 runs only in the Flutter adaptive app; the native bench app is the reference
+  for the native pre-processing path, which lives in the Flutter app's Kotlin code (harness-contract §7.2).

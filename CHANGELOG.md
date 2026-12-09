@@ -3,6 +3,22 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-09 (evening): official models in the Flutter adaptive app
+
+### Added
+- `benchkit export-models` / `make phase2-models`: `models/manifest-phase2.yaml` → `assets/adaptive/models.json`
+  (checked against `export-lock.json`; the lock never pins a value) and an asset sync that checks every pinned SHA-256.
+- App: model catalog (`phase2_models.dart`), ImageNet classifier and official EfficientDet tasks
+  (`phase2_tasks.dart`), input encodings `raw_f32` / `raw_u8` in the Dart and native pre-processing paths,
+  input-quantization check at load; Dart and Python tests.
+- Export script records tensor dtypes and quantization in the lock and stops if the int8 classifier's input
+  quantization is not the identity.
+
+### Changed
+- Manifest: `input_encoding` and `input_quantization` per variant. Runner: config space and plugin default follow
+  the precisions a model has (the detector is int8 only); unpinned SHA-256 or quantization is refused outside dev runs.
+- Parity integration test covers every variant and encoding.
+
 ## 2026-12-09 (later): P2-RQ1 pre-registration (ADR-0019)
 
 ### Decisions

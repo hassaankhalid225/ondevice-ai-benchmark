@@ -9,6 +9,7 @@ models/phase2/
 # Phase 2 COCO inputs: fetched and verified by models/scripts/fetch_coco_inputs.py (models/inputs-phase2.yaml)
 assets/inputs-phase2/
 apps/flutter_bench/assets/inputs-phase2/
+apps/flutter_bench/assets/phase2/inputs/*.jpg
 
 # --- processed data is regenerated ---
 data/processed/*

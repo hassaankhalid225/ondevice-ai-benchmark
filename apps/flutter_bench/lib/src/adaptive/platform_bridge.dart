@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'phase2_models.dart';
+
 class NativePreprocessResult {
   /// Float32List (fp32 input) or Int8List (int8 input), NHWC RGB.
   final TypedData tensor;
@@ -37,18 +39,21 @@ class PlatformBridge {
   static const MethodChannel _ch = MethodChannel('pk.edu.uos.bench/adaptive');
 
   /// Native pre-processing path (harness-contract §7.2): BitmapFactory.decodeByteArray →
-  /// createScaledBitmap(size, size, filter=true) → NHWC; fp32 v/255, int8 v−128.
-  static Future<NativePreprocessResult> preprocessImage(Uint8List jpeg, int size, bool int8Input) async {
+  /// createScaledBitmap(size, size, filter=true) → NHWC RGB in [encoding] (unit_f32 v/255, centered_i8 v−128,
+  /// raw_f32 v, raw_u8 v).
+  static Future<NativePreprocessResult> preprocessImage(Uint8List jpeg, int size, InputEncoding encoding) async {
     final res = await _ch.invokeMapMethod<String, dynamic>('preprocessImage', {
       'bytes': jpeg,
       'size': size,
-      'int8': int8Input,
+      'encoding': encoding.wire,
     });
     if (res == null) throw StateError('preprocessImage returned null');
     final raw = res['tensor'];
-    final TypedData tensor = int8Input
-        ? Int8List.view((raw as Uint8List).buffer, raw.offsetInBytes, raw.lengthInBytes)
-        : raw as Float32List;
+    final TypedData tensor = switch (encoding) {
+      InputEncoding.centeredI8 => Int8List.view((raw as Uint8List).buffer, raw.offsetInBytes, raw.lengthInBytes),
+      InputEncoding.rawU8 => raw as Uint8List,
+      _ => raw as Float32List,
+    };
     return NativePreprocessResult(tensor, (res['decodeMs'] as num).toDouble());
   }
 

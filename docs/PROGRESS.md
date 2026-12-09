@@ -27,10 +27,13 @@ exist. **No Phase 2 data exists yet.**
    `export_phase2_models.py` (send `models/phase2/export-lock.json`), then the Hot 8 dev re-test with the heat run.
    Expect: no fingerprint alarm, few switches, `battery_temp_c` filled, factorial files `*_factorial-<cell>_s06.jsonl`
    that validate apart from the `-dev` version, and a heat detail with the battery curve → `target_battery_temp_c`.
-3. [ ] **Agent: integrate the official models in both apps** (registry ids `mobilenetv3_large_imagenet`,
-   `efficientdet_lite0_coco`; uint8 detector input; outputs by index; 1000-class classifier; inputs from
-   `assets/inputs-phase2/`), hashes from the author's export lock into `models/manifest-phase2.yaml`, parity re-check,
-   `make phase2-assets`. Then the pilot (dev session 90) → `benchkit rq1-pilot-bounds` → bound into the protocol →
+3. [~] **Official models in the Flutter adaptive app** (2026-12-09, code done, not yet run on a phone): model
+   catalog `assets/adaptive/models.json` from the manifest (`benchkit export-models`, `make phase2-models`), input
+   encodings `raw_f32` / `raw_u8` in the Dart and Kotlin paths, 1000-class classifier and official detector tasks
+   (outputs by index), SHA-256 and input-quantization checks (unpinned = dev only), int8-only detector config space,
+   parity test over every variant. The native bench app is unchanged: RQ1 runs only in the Flutter app (contract §7).
+   **Still open:** hashes and the int8 `input_quantization` from the author's export lock into
+   `models/manifest-phase2.yaml`, `make phase2-models`, on-device parity test, `make phase2-assets`. Then the pilot (dev session 90) → `benchkit rq1-pilot-bounds` → bound into the protocol →
    campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
    **First RQ1 results are promised to the co-author by 2026-12-31.**
 4. [ ] **TAAS manuscript received 2026-12-09** (co-author's reply: plan and next steps fine, expects first RQ1

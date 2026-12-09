@@ -98,11 +98,19 @@ itself adaptive.
 
 ### 7.2 Native pre-processing path (`preprocess_path = native`)
 - Dart passes the **encoded JPEG bytes already in memory** (same t0 as the Dart path) over a platform
-  channel `pk.edu.uos.bench/preprocess`, method `preprocessImage`, with `{bytes, size, int8}`.
+  channel `pk.edu.uos.bench/preprocess`, method `preprocessImage`, with `{bytes, size, encoding}`.
 - Kotlin side, algorithm-identical to `apps/android_native_bench` `ClassificationTask`/`DetectionTask`:
   `BitmapFactory.decodeByteArray` (ARGB_8888) → `Bitmap.createScaledBitmap(size, size, filter = true)` →
-  `getPixels` → NHWC RGB; fp32: `v / 255.0f`; int8: `v - 128` as signed byte.
-- Returns a `Float32List` / `Int8List` (typed data; no nested lists), copied once into the input buffer.
+  `getPixels` → NHWC RGB, then the input encoding of the model variant (same in the Dart path):
+  `unit_f32` `v / 255.0f` and `centered_i8` `v - 128` (Phase 1 stubs); `raw_f32` `v` as float32 (official
+  MobileNetV3, which rescales inside the graph) and `raw_u8` `v` as unsigned byte (official int8 files; the
+  quantization in the file maps the pixel bytes to the model's range).
+- The encoding and, for `raw_u8`, the expected input scale and zero point come from
+  `assets/adaptive/models.json`, generated from `models/manifest-phase2.yaml` by `benchkit export-models`. The app
+  checks the file's input quantization at load and the SHA-256 at start; while either is `null` in the manifest
+  only dev runs are allowed (ADR-0019).
+- Returns a `Float32List` / `Int8List` / `Uint8List` (typed data; no nested lists), copied once into the input
+  buffer.
 - Timers: `decode_ms` (decode only, measured in Kotlin and returned), `preprocess_ms` = t1 − t0 in Dart,
   so it includes channel transfer both ways. That is the cost a developer pays and is reported as such.
 - **Parity test (required before data collection):** on-device `integration_test` runs all 50 inputs

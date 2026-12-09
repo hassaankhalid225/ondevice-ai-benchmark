@@ -34,6 +34,12 @@ class AdaptiveConfig {
     preprocessPath: PreprocessPath.dart,
   );
 
+  /// The `default` controller's configuration for a model with [precisions]: fp32 if it exists, else the
+  /// model's only precision (EfficientDet-Lite0 official is int8 only, ADR-0019).
+  static AdaptiveConfig pluginDefaultFor(List<String> precisions) => precisions.contains('fp32') || precisions.isEmpty
+      ? pluginDefault
+      : AdaptiveConfig(delegate: 'cpu', threads: -1, precision: precisions.first, preprocessPath: PreprocessPath.dart);
+
   bool get isPluginDefault => delegate == 'cpu' && threads == -1;
 
   String get id {

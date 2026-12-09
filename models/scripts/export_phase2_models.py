@@ -9,7 +9,8 @@
 Usage (from the repo root; TensorFlow needed only for MobileNetV3):
     python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir <dir with calibration jpgs>
 Writes the model files (git-ignored) and ``models/phase2/export-lock.json`` with the SHA-256, size and tool versions
-of every file. Copy those hashes into ``models/manifest-phase2.yaml``. Converter output can differ between TensorFlow
+of every file, and the input/output tensor dtypes and quantization. Copy the hashes (and the int8 input
+quantization) into ``models/manifest-phase2.yaml``; ``benchkit export-models --lock`` checks the two agree. Converter output can differ between TensorFlow
 versions, so the lock records the version used.
 
 Sanity check: the fp32 classifier must label the TensorFlow example image (Grace Hopper) as "military uniform".
@@ -128,6 +129,32 @@ def top1(model_path: Path, image: Path, labels: list[str]) -> tuple[str, float]:
     return labels[i + 1], float(y[i])
 
 
+def io_details(model_path: Path) -> dict:
+    """Input/output dtype and quantization (scale, zero point) of a LiteRT file, for the lock and the app catalog."""
+    import tensorflow as tf
+
+    interp = tf.lite.Interpreter(model_path=str(model_path))
+    interp.allocate_tensors()  # output shapes of the detector are only known after allocation
+
+    def one(d: dict) -> dict:
+        scale, zero = d["quantization"]
+        q = {"scale": float(scale), "zero_point": int(zero)} if scale else None
+        return {"dtype": d["dtype"].__name__, "shape": [int(x) for x in d["shape"]], "quantization": q}
+
+    ins, outs = interp.get_input_details(), interp.get_output_details()
+    return {"inputs": [one(d) for d in ins], "outputs": [one(d) for d in outs],
+            "input_quantization": one(ins[0])["quantization"]}
+
+
+def check_raw_u8_input(name: str, details: dict) -> None:
+    """The app feeds uint8 RGB pixels unchanged (encoding raw_u8). For the converted int8 classifier that is only
+    right when the calibrated input quantization is the identity (scale 1, zero point 0); anything else would need
+    a different encoding (and an ADR), so stop here instead of shipping a silently wrong model."""
+    q = details["input_quantization"]
+    if q is None or abs(q["scale"] - 1.0) > 1e-6 or q["zero_point"] != 0:
+        raise SystemExit(f"{name}: input quantization {q} is not scale 1 / zero point 0; raw_u8 input would be wrong")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=Path("models/phase2"))
@@ -143,6 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     det = fetch(EFFDET_URLS, a.out / "efficientdet_lite0_coco_int8.tflite", EFFDET_SHA256)
     lock["files"]["efficientdet_lite0_coco/int8"] = {"file": det.name, "sha256": sha256(det),
                                                      "size": det.stat().st_size, "source": EFFDET_URLS[0]}
+    try:
+        lock["files"]["efficientdet_lite0_coco/int8"].update(io_details(det))
+    except ImportError:
+        print("note: TensorFlow not installed; detector tensor details not recorded in the lock")
     if not a.skip_mobilenet:
         import tensorflow as tf
 
@@ -158,7 +189,10 @@ def main(argv: list[str] | None = None) -> int:
                 "file": path.name, "sha256": sha256(path), "size": path.stat().st_size,
                 "source": f"Keras MobileNetV3Large + {MNV3_WEIGHTS_URL} (sha256 {MNV3_WEIGHTS_SHA256})",
                 "sanity_top1": [label, round(score, 4)],
+                **io_details(path),
             }
+            if prec == "int8":
+                check_raw_u8_input(path.name, lock["files"][f"mobilenetv3_large_imagenet/{prec}"])
     (a.out / "export-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(lock, indent=2))
     return 0

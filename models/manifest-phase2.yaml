@@ -19,11 +19,15 @@ models:
       fp32:
         file: mobilenetv3_large_imagenet_fp32.tflite
         conversion: "tf.lite.TFLiteConverter.from_keras_model, no optimizations"
+        input_encoding: raw_f32   # app pre-processing: RGB 0..255 as float32 (harness-contract §7.2)
+        input_quantization: null
         sha256: null          # author's export (TODO); a container export with TensorFlow 2.22.0 / Python 3.13 gave 647b1be1cfc5c895f95f5f874db09cb9fd2790bdda43b8efdc8dfb0417f7cb4f, 21,961,836 B
         sanity: "top-1 'military uniform' (p = 0.862) on the TensorFlow example image grace_hopper.jpg (container export, 2026-12-09)"
       int8:
         file: mobilenetv3_large_imagenet_int8.tflite
         conversion: "full-integer post-training quantization (TFLITE_BUILTINS_INT8, uint8 input/output), representative set = the 100 COCO calibration images"
+        input_encoding: raw_u8    # RGB 0..255 as uint8; valid only if the converter keeps scale 1, zero point 0 (checked at load)
+        input_quantization: null  # TODO: copy from the author's export-lock.json (input_quantization)
         sha256: null          # TODO: needs the COCO calibration images (author's PC)
     source: "Keras Applications MobileNetV3Large (Howard et al. 2019) with the official ImageNet weights file"
     license: "Apache-2.0 (Keras Applications; TODO verify the weights file licence statement before publishing the APK)"
@@ -43,6 +47,8 @@ models:
         file: efficientdet_lite0_coco_int8.tflite
         sha256: 2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b
         size_bytes: 4563519
+        input_encoding: raw_u8
+        input_quantization: { scale: 0.0078125, zero_point: 127 }   # read from the file (2026-12-09); the app checks it at load
         urls:                                  # same SHA-256 from both: Kaggle (docs/phase2/model-candidates.md, 2026-12-02), storage.googleapis.com (2026-12-09)
           - https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/object_detection/android/lite-model_efficientdet_lite0_detection_metadata_1.tflite
           - https://www.kaggle.com/api/v1/models/tensorflow/efficientdet/tfLite/lite0-detection-metadata/1/download
