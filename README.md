@@ -7,7 +7,7 @@
 > app size, to run on-device deep learning through **Flutter** instead of **native** Android/iOS
 > code, when the model, runtime and inputs are held identical?
 
-**Status:** Release [`v0.2.0-paper1`](https://github.com/hassaankhalid225/ondevice-ai-benchmark/releases/tag/v0.2.0-paper1) (DOI [`10.5281/zenodo.24128933`](https://doi.org/10.5281/zenodo.24128933)) — Campaign EXP-001 ($N=8$ sessions on `dev-infinix-x650c`, 283 JSONL files / 23,180 kept records), reproducible `benchkit` statistical pipeline (including non-parametric TOST equivalence & single-device table formatting), and compiled **10-page IEEE paper** (`paper/main.pdf`, 31 CrossRef/PDF-verified references, zero `\todo` markers) are complete. Next: `exp-002` branch prepares controlled CPU matched-LiteRT (`1t`/`4t`), `fromFile()`/`mmap`, and second-device (`Infinix Smart 7`) runs. See [`docs/PROGRESS.md`](docs/PROGRESS.md) and [`experiments/EXP-001.md`](experiments/EXP-001.md).
+**Status:** Phase 1 is complete and frozen. Current release: [`v0.3.1-multidevice`](https://github.com/hassaankhalid225/ondevice-ai-benchmark/releases/tag/v0.3.1-multidevice), the corrected two-device paper (Infinix Hot 8 and Infinix Smart 7, 16 sessions, 46,316 retained records; text corrections in [ADR-0015](docs/decisions/0015-phase1-text-corrections.md) and [ADR-0016](docs/decisions/0016-model-fidelity-finding.md)). It replaces `v0.3.0-multidevice`, whose text described the stand-in models as the published ones; the raw data are unchanged. The earlier single-device release [`v0.2.0-paper1`](https://github.com/hassaankhalid225/ondevice-ai-benchmark/releases/tag/v0.2.0-paper1) (DOI [`10.5281/zenodo.24128933`](https://doi.org/10.5281/zenodo.24128933)) has the same model caveat. Phase 2 (a self-adaptive extension with the official pretrained models and real images) is in progress on a separate branch.
 
 > **Model provenance (ADR-0016, 2026-12-09).** The Phase 1 benchmark models were exported by
 > `models/scripts/export_benchmark_models.py` with **untrained weights**. Only MobileNetV3-Large has the
@@ -31,7 +31,7 @@ that evidence under a controlled, reproducible protocol.
 | Dimension | Levels |
 |---|---|
 | App platform | Flutter (Dart + `tflite_flutter`), Native Android (Kotlin + LiteRT), Native iOS (Swift + LiteRT, optional) |
-| Model / task (Phase 1) | Untrained LiteRT graphs: MobileNetV3-Large architecture (classification), plus two lightweight stand-ins with the input/output signatures of EfficientDet-Lite0 (detection) and MobileBERT-QA (QA), on synthetic inputs. See the note below. |
+| Model / task (Phase 1) | Untrained LiteRT graphs: MobileNetV3-Large architecture (classification), plus two lightweight stand-ins with the input/output signatures of EfficientDet-Lite0 (detection) and MobileBERT-QA (QA), on synthetic inputs. See the note above. |
 | Precision | FP32, INT8 |
 | Delegate | CPU (XNNPACK), GPU, NNAPI (Android) / Core ML (iOS) where supported |
 | Device tier | Low-end, mid-range, high-end Android (+ one iPhone if available) |
