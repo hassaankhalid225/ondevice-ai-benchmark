@@ -33,8 +33,9 @@ exist. **No Phase 2 data exists yet.**
    `make phase2-assets`. Then the pilot (dev session 90) → `benchkit rq1-pilot-bounds` → bound into the protocol →
    campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
    **First RQ1 results are promised to the co-author by 2026-12-31.**
-4. [ ] **TAAS manuscript:** resend request sent to the co-author on 2026-12-09. When it arrives, re-check the plan
-   against it (`literature/notes/camara2026-uncertainty-interaction.md`).
+4. [ ] **TAAS manuscript received 2026-12-09** (co-author's reply: plan and next steps fine, expects first RQ1
+   results). Not committed (accepted manuscript, not ours to redistribute). Re-check the plan and the literature
+   note `literature/notes/camara2026-uncertainty-interaction.md` against it.
 5. [ ] Device checks still open from 2026-12-02: cpu2 calibration and the Smart 7 (Android 12, thermal status exists);
    `flutter test integration_test/native_preprocess_parity_test.dart`; build with `LITERT_OVERRIDE` and check it loads.
 6. [ ] RQ2/RQ3 code (after RQ1 starts): uncertainty envelope (`analyze.envelope`), set-valued attribution
