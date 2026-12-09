@@ -15,11 +15,10 @@ journal paper (JSS / IST; TAAS if strong). The spec, app code, analysis pipeline
 exist. **No Phase 2 data exists yet.**
 
 ## Next actions (in order)
-0. [ ] **Author, urgent (before any arXiv upload, Zenodo erratum or new first-contact email):** the Phase 1 models are
-   untrained stand-ins and the inputs synthetic (ADR-0016). The corrected disclosure (`f076d63`, 13-page PDF
-   `Khalid_Flutter_vs_Native_MultiDevice_v0.3.1.pdf`) was pushed to `phase1-corrections` on 2026-12-09 under the author's
-   delegation and sent with the Sicong Liu referral and the Bin Guo reply. Still to do: the author reads the PDF, then
-   tag `v0.3.1-multidevice` and fix the public `main` README. **Do not use `paper_submission_bundle.zip`**.
+0. [x] **Phase 1 correction released (2026-12-09, author approved the v0.3.1 PDF):** `phase1-corrections` and `main`
+   fast-forwarded to `75caf67` (README status points to v0.3.1 and states the model caveat; raw data unchanged).
+   Tag `v0.3.1-multidevice` is created locally but **not yet on GitHub** (the cloud session cannot push tags): the
+   author pushes it. Still open: a GitHub release / Zenodo version for v0.3.1 if wanted (author's decision).
 1. [x] **Phase 2 model and RQ1 decisions** (ADR-0019, 2026-12-09, under delegation; **author to read**): official
    EfficientDet-Lite0 int8 only, MobileNetV3-Large ImageNet fp32 + int8, no QA; 50 + 100 COCO images by a fixed rule;
    RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
