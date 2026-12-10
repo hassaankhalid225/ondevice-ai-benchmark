@@ -147,3 +147,20 @@ def test_factorial_runs_check_only_rq1_parameters():
                                                   "factors.heat.target_battery_temp_c"]
     assert "planner.algorithm" in unresolved_for(proto, "run")
     assert "factors.onset.rq2_rq3.at_iteration" in unresolved_for(proto, "calibration")
+
+
+def test_export_protocol_carries_model_files_and_guard_scope() -> None:
+    """protocol.json gets model_files from models/manifest-phase2.yaml; a null hash blocks factorial campaigns."""
+    from benchkit.phase2 import export_protocol
+    from benchkit.protocol import unresolved_for
+
+    proto = export_protocol()
+    files = proto["model_files"]
+    assert set(files) == {"mobilenetv3_large_imagenet", "efficientdet_lite0_coco"}
+    det = files["efficientdet_lite0_coco"]["int8"]
+    assert det == {"file": "assets/models-phase2/efficientdet_lite0_coco_int8.tflite",
+                   "sha256": "2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b"}
+    assert set(files["mobilenetv3_large_imagenet"]) == {"fp32", "int8"}
+    tbd = unresolved_for(proto, "factorial")
+    if files["mobilenetv3_large_imagenet"]["fp32"]["sha256"] is None:
+        assert "model_files.mobilenetv3_large_imagenet.fp32.sha256" in tbd

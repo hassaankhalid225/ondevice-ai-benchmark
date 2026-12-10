@@ -34,6 +34,14 @@ class AdaptiveConfig {
     preprocessPath: PreprocessPath.dart,
   );
 
+  /// Plugin defaults at [precision] (int8 for a model that exists only in int8, protocol `controllers.default`).
+  static AdaptiveConfig pluginDefaultFor(String precision) => AdaptiveConfig(
+        delegate: 'cpu',
+        threads: -1,
+        precision: precision,
+        preprocessPath: PreprocessPath.dart,
+      );
+
   bool get isPluginDefault => delegate == 'cpu' && threads == -1;
 
   String get id {

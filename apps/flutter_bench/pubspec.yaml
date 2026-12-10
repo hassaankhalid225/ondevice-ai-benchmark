@@ -30,4 +30,7 @@ flutter:
     # Phase 2 adaptive mode (small generated JSON files; see README "Adaptive mode")
     - assets/adaptive/
     - assets/kb/
+    # Phase 2 official models and COCO inputs (ADR-0019), staged by models/scripts/stage_phase2_assets.py (git-ignored)
+    - assets/models-phase2/
+    - assets/inputs-phase2/vision/
 

@@ -12,6 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "benchmark-spec" / "result-schema.json"
 PROTOCOL_PATH = REPO_ROOT / "benchmark-spec" / "protocol.yaml"  # Phase 1, frozen v0.3.0
 ADAPTIVE_PROTOCOL_PATH = REPO_ROOT / "benchmark-spec" / "protocol-adaptive.yaml"  # Phase 2 (ADR-0011)
+PHASE2_MODEL_MANIFEST_PATH = REPO_ROOT / "models" / "manifest-phase2.yaml"  # Phase 2 official models (ADR-0019)
 PHASE2_RAW_DIR = REPO_ROOT / "data" / "raw" / "phase2"
 PHASE2_PROCESSED_DIR = REPO_ROOT / "data" / "processed" / "phase2"
 PHASE2_FIGURES_DIR = REPO_ROOT / "paper-phase2" / "figures"

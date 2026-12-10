@@ -368,5 +368,23 @@
    "relevant_interaction": "pair cell violates the requirement while neither single-factor cell does (violation: bootstrap CI lower limit of session p95 above the bound)",
    "best_config_change": "best (lowest median) config in a cell differs from the one in steady"
   }
+ },
+ "model_files": {
+  "mobilenetv3_large_imagenet": {
+   "fp32": {
+    "file": "assets/models-phase2/mobilenetv3_large_imagenet_fp32.tflite",
+    "sha256": null
+   },
+   "int8": {
+    "file": "assets/models-phase2/mobilenetv3_large_imagenet_int8.tflite",
+    "sha256": null
+   }
+  },
+  "efficientdet_lite0_coco": {
+   "int8": {
+    "file": "assets/models-phase2/efficientdet_lite0_coco_int8.tflite",
+    "sha256": "2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b"
+   }
+  }
  }
 }

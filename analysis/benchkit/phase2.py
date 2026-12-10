@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from . import ADAPTIVE_PROTOCOL_PATH
+from . import ADAPTIVE_PROTOCOL_PATH, PHASE2_MODEL_MANIFEST_PATH
 from .protocol import is_phase2
 from .stats import compare_samples, holm
 
@@ -50,9 +50,30 @@ def _measure(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------- protocol export
-def export_protocol(path: Path = ADAPTIVE_PROTOCOL_PATH) -> dict:
-    """protocol-adaptive.yaml as a JSON-serialisable dict (bundled into the app as protocol.json)."""
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+APP_MODEL_DIR = "assets/models-phase2"  # asset folder of the staged Phase 2 model files (stage_phase2_assets.py)
+
+
+def model_files(manifest_path: Path = PHASE2_MODEL_MANIFEST_PATH) -> dict[str, dict[str, dict]]:
+    """``{model_id: {precision: {"file": asset path, "sha256": hash or None}}}`` from models/manifest-phase2.yaml.
+
+    A ``None`` hash (not yet copied from the author's export lock) is a TBD value: the app's campaign guard
+    refuses runs that need it, dev runs log the measured hash instead (ADR-0019)."""
+    doc = yaml.safe_load(Path(manifest_path).read_text(encoding="utf-8")) or {}
+    out: dict[str, dict[str, dict]] = {}
+    for m in doc.get("models") or []:
+        out[m["id"]] = {
+            prec: {"file": f"{APP_MODEL_DIR}/{v['file']}", "sha256": v.get("sha256")}
+            for prec, v in (m.get("variants") or {}).items()
+        }
+    return out
+
+
+def export_protocol(path: Path = ADAPTIVE_PROTOCOL_PATH, manifest_path: Path = PHASE2_MODEL_MANIFEST_PATH) -> dict:
+    """protocol-adaptive.yaml as a JSON-serialisable dict (bundled into the app as protocol.json), plus
+    ``model_files`` (file and expected SHA-256 of every Phase 2 model variant, from the model manifest)."""
+    proto = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    proto["model_files"] = model_files(manifest_path)
+    return proto
 
 
 # ---------------------------------------------------------------------------- campaign config

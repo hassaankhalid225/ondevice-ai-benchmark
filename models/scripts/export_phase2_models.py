@@ -128,6 +128,21 @@ def top1(model_path: Path, image: Path, labels: list[str]) -> tuple[str, float]:
     return labels[i + 1], float(y[i])
 
 
+def input_quantization(model_path: Path) -> list[float] | None:
+    """[scale, zero_point] of a uint8 input tensor, else None. The app feeds raw pixel bytes to uint8 inputs and
+    refuses a model whose input quantisation is not the one in models/manifest-phase2.yaml (MobileNetV3 int8:
+    scale 1, zero point 0)."""
+    import numpy as np
+    import tensorflow as tf
+
+    interp = tf.lite.Interpreter(model_path=str(model_path))
+    inp = interp.get_input_details()[0]
+    if inp["dtype"] != np.uint8:
+        return None
+    scale, zero = inp["quantization"]
+    return [float(scale), int(zero)]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=Path("models/phase2"))
@@ -158,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
                 "file": path.name, "sha256": sha256(path), "size": path.stat().st_size,
                 "source": f"Keras MobileNetV3Large + {MNV3_WEIGHTS_URL} (sha256 {MNV3_WEIGHTS_SHA256})",
                 "sanity_top1": [label, round(score, 4)],
+                "input_quantization": input_quantization(path),
             }
     (a.out / "export-lock.json").write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(lock, indent=2))

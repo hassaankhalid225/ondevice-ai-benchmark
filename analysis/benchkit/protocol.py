@@ -32,8 +32,8 @@ def unresolved_parameters(node: Any, prefix: str = "") -> list[str]:
 
 
 # Protocol paths a P2-RQ1 factorial run depends on (ADR-0019); mirrors `factorialScope` in the Flutter app.
-FACTORIAL_SCOPE = ("models", "inputs", "requirement.p95_bound_ms", "factors.drift", "factors.heat", "factors.load",
-                   "rq1")
+FACTORIAL_SCOPE = ("models", "model_files", "inputs", "requirement.p95_bound_ms", "factors.drift", "factors.heat",
+                   "factors.load", "rq1")
 
 
 def unresolved_for(protocol: dict, mode: str) -> list[str]:

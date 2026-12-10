@@ -6,21 +6,23 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
-import '../config/benchmark_config.dart';
 import '../metrics/system_metrics.dart';
 import '../tasks/benchmark_task.dart';
 import '../tasks/classification_task.dart';
 import '../tasks/detection_task.dart';
 import '../tasks/qa_task.dart';
+import 'adaptive_models.dart';
 import 'adaptive_params.dart';
 import 'config_space.dart';
 import 'fingerprint.dart';
 import 'knowledge_base.dart';
 import 'mape_k.dart';
+import 'phase2_tasks.dart';
 import 'platform_bridge.dart';
 import 'record_writer.dart';
 import 'scenario_factors.dart';
@@ -78,17 +80,20 @@ class AdaptiveRunner {
 
   AdaptiveRunner({required this.params, required this.kb, this.onLog});
 
-  static const _modelInputSize = {'mobilenetv3_large': 224, 'efficientdet_lite0': 320};
-
   Future<File> run(RunSpec spec) async {
     if (!kReleaseMode && !params.dev) {
       throw StateError('Release build required for measurements (CLAUDE.md rule 5).');
     }
-    final modelSpec = BenchmarkRegistry.getModelSpec(spec.modelId);
-    final vision = modelSpec.task != 'qa';
-    for (final (file, sha) in [(modelSpec.fp32File, modelSpec.fp32Sha256), (modelSpec.int8File, modelSpec.int8Sha256)]) {
-      if (!await BenchmarkRegistry.verifyAssetSha256(file, sha)) {
-        throw StateError('Model SHA-256 mismatch for $file (contract §1)');
+    final modelSpec = AdaptiveModels.lookup(spec.modelId, modelFiles: params.modelFiles);
+    final vision = modelSpec.vision;
+    if (modelSpec.phase == 1 && !params.dev) {
+      throw StateError('${spec.modelId} is a Phase 1 stand-in model; Phase 2 data uses the official models (ADR-0016)');
+    }
+    final modelSha = await _verifyModelFiles(modelSpec);
+    if (spec.configId != null) {
+      final p = AdaptiveConfig.parse(spec.configId!).precision;
+      if (!modelSpec.files.containsKey(p)) {
+        throw ArgumentError('${spec.modelId} has no $p variant (available: ${modelSpec.precisions.join(', ')})');
       }
     }
 
@@ -138,13 +143,13 @@ class AdaptiveRunner {
       ),
     );
 
-    if (spec.mode == 'idle') return _idleBaseline(spec, modelSpec, libFp, writer);
+    if (spec.mode == 'idle') return _idleBaseline(spec, modelSpec, modelSha, libFp, writer);
 
     // Inputs preloaded: t0 = encoded bytes in memory (contract §7.2).
     final jpegs = <Uint8List>[];
     if (vision) {
       for (var i = 0; i < 50; i++) {
-        final bd = await rootBundle.load('assets/inputs/vision/input_${i.toString().padLeft(2, '0')}.jpg');
+        final bd = await rootBundle.load(modelSpec.inputAsset(i));
         jpegs.add(bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes));
       }
     }
@@ -153,9 +158,11 @@ class AdaptiveRunner {
       final existing = tasks[precision];
       if (existing != null) return existing;
       final int8 = precision == 'int8';
-      final BenchmarkTask t = switch (modelSpec.task) {
-        'classification' => ClassificationTask(isInt8: int8),
-        'detection' => DetectionTask(isInt8: int8),
+      final BenchmarkTask t = switch ((modelSpec.phase, modelSpec.task)) {
+        (2, 'classification') => ImageNetClassifierTask(uint8Output: int8),
+        (2, _) => CocoDetectorTask(),
+        (_, 'classification') => ClassificationTask(isInt8: int8),
+        (_, 'detection') => DetectionTask(isInt8: int8),
         _ => QATask(isInt8: int8),
       };
       await t.init();
@@ -165,16 +172,13 @@ class AdaptiveRunner {
     final preprocessors = <String, VisionPreprocessor>{};
     VisionPreprocessor prepFor(String precision) => preprocessors.putIfAbsent(
           precision,
-          () => VisionPreprocessor(
-            size: _modelInputSize[spec.modelId]!,
-            int8Input: spec.modelId == 'mobilenetv3_large' && precision == 'int8',
-          ),
+          () => VisionPreprocessor(size: modelSpec.inputSize, encoding: modelSpec.encodings[precision]!),
         );
 
     // ---------------------------------------------------------------- configuration space & selector
-    final arms = enumerateConfigSpace(vision: vision, delegates: const ['cpu', 'gpu', 'nnapi']);
+    final arms = enumerateConfigSpace(vision: vision, delegates: const ['cpu', 'gpu', 'nnapi'], precisions: modelSpec.precisions);
     final priors = kb.priorsFor(deviceId: deviceId, deviceClass: deviceClass, modelId: spec.modelId);
-    final initial = _initialConfig(spec, deviceId, priors, arms);
+    final initial = _initialConfig(spec, deviceId, priors, arms, modelSpec.defaultPrecision);
     final selector = Selector(
       arms: arms,
       initial: initial,
@@ -245,7 +249,7 @@ class AdaptiveRunner {
         ? _EnergySampler(params.energySampleMs, writer, () {
             final c = built.config;
             return {
-              'model_sha256': c.precision == 'int8' ? modelSpec.int8Sha256 : modelSpec.fp32Sha256,
+              'model_sha256': modelSha[c.precision],
               'precision': c.precision,
               'delegate': c.delegate,
               'threads': c.delegate == 'cpu' ? c.threads : -1,
@@ -387,7 +391,7 @@ class AdaptiveRunner {
           'iteration': i,
           'input_index': idx,
           'status': 'ok',
-          'model_sha256': cfg.precision == 'int8' ? modelSpec.int8Sha256 : modelSpec.fp32Sha256,
+          'model_sha256': modelSha[cfg.precision],
           'precision': cfg.precision,
           'delegate': cfg.delegate,
           'threads': cfg.delegate == 'cpu' ? cfg.threads : -1,
@@ -457,7 +461,8 @@ class AdaptiveRunner {
   /// inference, and sample the battery for `energy.idle_baseline_seconds`. Records use
   /// `phase: idle`, controller `fixed` and scenario `steady`. The baseline is reported next to
   /// energy per inference, never silently subtracted.
-  Future<File> _idleBaseline(RunSpec spec, ModelSpec modelSpec, RuntimeFingerprint libFp, RecordWriter writer) async {
+  Future<File> _idleBaseline(
+      RunSpec spec, AdaptiveModelSpec modelSpec, Map<String, String> modelSha, RuntimeFingerprint libFp, RecordWriter writer) async {
     if (spec.configId == null) throw ArgumentError('idle mode needs --es config_id');
     if (spec.controller != 'fixed' || spec.scenario != 'steady') {
       throw ArgumentError('idle mode records controller=fixed, scenario=steady');
@@ -469,7 +474,7 @@ class AdaptiveRunner {
       params.energySampleMs,
       writer,
       () => {
-        'model_sha256': config.precision == 'int8' ? modelSpec.int8Sha256 : modelSpec.fp32Sha256,
+        'model_sha256': modelSha[config.precision],
         'precision': config.precision,
         'delegate': config.delegate,
         'threads': config.delegate == 'cpu' ? config.threads : -1,
@@ -492,6 +497,34 @@ class AdaptiveRunner {
     return f;
   }
 
+  /// SHA-256 of every model file of [model], checked against the registered hash (contract §1). A hash that
+  /// is not registered yet (Phase 2 before the author's export lock) is allowed in dev runs only. Returns the
+  /// measured hashes, which are what the records carry.
+  Future<Map<String, String>> _verifyModelFiles(AdaptiveModelSpec model) async {
+    final out = <String, String>{};
+    for (final p in model.precisions) {
+      final file = model.fileFor(p);
+      final ByteData bd;
+      try {
+        bd = await rootBundle.load(file);
+      } catch (e) {
+        throw StateError('Model asset $file missing: run models/scripts/stage_phase2_assets.py and rebuild ($e)');
+      }
+      final actual = sha256.convert(bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes)).toString();
+      final expected = model.sha256[p];
+      if (expected == null) {
+        if (!params.dev) {
+          throw StateError('SHA-256 of $file is not registered (models/manifest-phase2.yaml → benchkit export-protocol)');
+        }
+        onLog?.call('[MODEL] $file sha256 $actual (not registered yet; dev run)');
+      } else if (expected.toLowerCase() != actual) {
+        throw StateError('Model SHA-256 mismatch for $file: expected $expected, got $actual (contract §1)');
+      }
+      out[p] = actual;
+    }
+    return out;
+  }
+
   Map<String, dynamic> _event(Decision d, double costMs) => {
         'from_config': d.from.id,
         'to_config': d.to.id,
@@ -499,20 +532,22 @@ class AdaptiveRunner {
         'switch_cost_ms': costMs,
       };
 
-  AdaptiveConfig _initialConfig(RunSpec spec, String deviceId, Map<String, double> priors, List<AdaptiveConfig> arms) {
+  AdaptiveConfig _initialConfig(
+      RunSpec spec, String deviceId, Map<String, double> priors, List<AdaptiveConfig> arms, String defaultPrecision) {
+    final pluginDefault = AdaptiveConfig.pluginDefaultFor(defaultPrecision);
     switch (spec.controller) {
       case 'fixed':
         return AdaptiveConfig.parse(spec.configId!);
       case 'default':
-        return AdaptiveConfig.pluginDefault;
+        return pluginDefault;
       case 'best_static':
         final id = params.bestStatic(deviceId, spec.modelId);
         if (id == null && !params.dev) throw StateError('No best_static for $deviceId|${spec.modelId} in campaign.json');
-        return AdaptiveConfig.parse(id ?? AdaptiveConfig.pluginDefault.id);
+        return AdaptiveConfig.parse(id ?? pluginDefault.id);
       case 'oracle':
         final s = params.oracleSchedule(deviceId, spec.modelId, spec.scenario);
         if (s.isEmpty && !params.dev) throw StateError('No oracle schedule for $deviceId|${spec.modelId}|${spec.scenario}');
-        return s.isEmpty ? AdaptiveConfig.pluginDefault : AdaptiveConfig.parse(s.first.$2);
+        return s.isEmpty ? pluginDefault : AdaptiveConfig.parse(s.first.$2);
       default: // adaptive: start from the decision-matrix prior (best expected), else plugin defaults
         AdaptiveConfig? best;
         double bestMs = double.infinity;
@@ -523,20 +558,20 @@ class AdaptiveRunner {
             bestMs = v;
           }
         }
-        return best ?? AdaptiveConfig.pluginDefault;
+        return best ?? pluginDefault;
     }
   }
 
   /// Builds an interpreter for [c]. CPU threads are set via InterpreterOptions only (no explicit
   /// XNNPackDelegate: its options struct crashed in tflite_flutter 0.12.1, see ADR-0012); whether
   /// the requested threads are effective is checked by `threads_observed`.
-  Future<_Built> _build(ModelSpec model, AdaptiveConfig c, RuntimeFingerprint libFp, int? threadOverride) async {
+  Future<_Built> _build(AdaptiveModelSpec model, AdaptiveConfig c, RuntimeFingerprint libFp, int? threadOverride) async {
     if (c.delegate == 'nnapi') throw UnsupportedError('NNAPI not exposed by tflite_flutter 0.12.1');
     final threadsBefore = ProcProbe.threadCount();
     final sw = Stopwatch()..start();
     Interpreter interpreter;
     int? effective;
-    final path = c.precision == 'int8' ? model.int8File : model.fp32File;
+    final path = model.fileFor(c.precision);
     if (c.isPluginDefault && threadOverride == null) {
       interpreter = await Interpreter.fromAsset(path);
     } else {
@@ -550,6 +585,16 @@ class AdaptiveRunner {
       interpreter = await Interpreter.fromAsset(path, options: options);
     }
     sw.stop();
+    final quant = model.uint8Quant[c.precision];
+    if (quant != null) {
+      // The uint8 input gets raw pixel bytes; that is right only for the quantisation recorded in the manifest.
+      final q = interpreter.getInputTensor(0).params;
+      if (!quant.matches(q.scale, q.zeroPoint)) {
+        interpreter.close();
+        throw StateError('${model.id} ${c.precision}: input quantisation (scale ${q.scale}, zero point ${q.zeroPoint}) '
+            'differs from $quant; raw-pixel input would be wrong (models/manifest-phase2.yaml)');
+      }
+    }
     final threadsAfter = ProcProbe.threadCount();
     final observed = (threadsBefore >= 0 && threadsAfter >= 0 && c.delegate == 'cpu') ? threadsAfter - threadsBefore + 1 : null;
     return _Built(

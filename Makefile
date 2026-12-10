@@ -50,9 +50,10 @@ clean:
 	cd paper && latexmk -C || true
 
 # ---------------------------------------------------------------- Phase 2 (ADR-0011..0014)
-phase2-assets:   ## protocol.json + knowledge base (priors from Phase 1 raw data) → app assets
+phase2-assets:   ## protocol.json (+ model files/hashes) + knowledge base → app assets; stage models + COCO inputs
 	$(BENCH) export-protocol
 	$(BENCH) knowledge-base data/raw
+	python models/scripts/stage_phase2_assets.py
 
 phase2-campaign: ## best_static / oracle / int8 agreement from Phase 2 calibration runs → app asset
 	$(BENCH) validate data/raw/phase2
