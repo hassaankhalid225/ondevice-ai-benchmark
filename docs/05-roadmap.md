@@ -34,10 +34,11 @@ so they do not clash with the phase numbers in the table above. Dates are target
 |---|---|---|---|
 | **P2-M0 · Scope & freeze** | Freeze Phase 1, write Phase 2 docs and ADRs | `phase1-final` tag; ADR-0011..0014 accepted | 2026-11-22 |
 | **P2-M1 · Refined plan** | One-page plan to the co-author, built on the TAAS uncertainty-interaction roadmap | `docs/phase2/refined-plan.md` complete (no `[TO FILL AFTER READING]` slots left), email sent | **~2026-12-05** |
-| **P2-M2 · Spec** | Adaptive protocol, schema 1.2, harness contract | `protocol-adaptive.yaml` v1.0.0; Phase 1 files still validate | 2026-12-07 |
-| **P2-M3 · Loop & drift** | MAPE-K loop, native pre-processing path, drift detector, drift injection in the Flutter app | Unit tests pass; on-device parity test passes on ≥ 1 device; drift injection reproducible | 2026-12-31 |
-| **P2-M4 · Devices** | 4–6 Android devices across entry/mid/high tiers registered; energy counters checked | `docs/04-device-matrix.md` rows filled; energy probe run per device | 2027-01-10 |
-| **P2-M5 · Campaign** | Calibration sweep + controller × scenario sessions on all devices | `EXP-003` logged; all raw files validate | 2027-01-31 |
+| **P2-M2 · Spec** | Adaptive protocol, schema 1.3, harness contract; RQs restructured (ADR-0018); RQ1 pre-registration (ADR-0019); RQ2 analyze rules (ADR-0020) | `protocol-adaptive.yaml` 2.0.0 frozen (RQ1 values first, RQ2/RQ3 thresholds after calibration); Phase 1 files still validate | RQ1 part 2026-12-15; rest 2027-01-10 |
+| **P2-M3 · Loop & drift** | MAPE-K loop, native pre-processing path, drift detector, envelope and attribution, drift/heat/load injection, official models in the Flutter app | Unit tests pass; on-device parity test passes on ≥ 1 device with the official models; injections reproducible | 2026-12-15 |
+| **P2-M3b · RQ1 results** | Pilot + factorial campaign (8 sessions) on the Hot 8 and Smart 7; `benchkit rq1-analyze` | First RQ1 tables sent to the co-author (promised 2026-12-09) | **2026-12-31** |
+| **P2-M4 · Devices** | 4–6 Android devices across entry/mid/high tiers registered; energy counters checked; RQ1 on the new devices | `docs/04-device-matrix.md` rows filled; energy probe run per device | 2027-01-10 (devices), January (RQ1 runs) |
+| **P2-M5 · Campaign** | Calibration sweep (Phase 2 priors for the official models, RQ2/RQ3 thresholds) + controller × cell sessions on all devices (RQ2, RQ3) | `EXP-003` logged; all raw files validate | 2027-01-31 |
 | **P2-M6 · Analysis** | Controller comparisons, drift and overhead metrics, figures/tables | `paper-phase2/figures` and `tables` regenerated from `data/raw` | 2027-02-14 |
 | **P2-M7 · Writing** | Full journal draft (elsarticle) | All sections drafted, no `\todo` in Results | 2027-02-28 |
 | **P2-M8 · Draft to co-author** | Full draft shared in Overleaf | Draft uploaded; author order confirmed | 2027-03-31 |

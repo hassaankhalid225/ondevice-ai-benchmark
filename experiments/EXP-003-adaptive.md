@@ -155,51 +155,119 @@ Analysis: `python -m benchkit rq1-analyze` → `data/processed/phase2/rq1_{sessi
 - [ ] Models exported on the author's PC → SHA-256 from `models/phase2/export-lock.json` into
       `models/manifest-phase2.yaml` (step 2).
 - [ ] `factors.heat.target_battery_temp_c` from the dev re-test preheat curve (step 3, ADR-0019 item 7).
-- [ ] App integration of the official models (agent: registry ids, uint8 detector input, outputs by index,
-      1000-class classifier, Phase 2 input folder), parity re-check Flutter vs native, `make phase2-assets`,
-      adaptive APK rebuilt and its SHA-256 recorded here.
+- [x] App integration of the official models (agent, 2026-12-10, ADR-0019: registry ids, raw uint8 detector input with
+      quantisation check, outputs by index, 1000-class classifier, Phase 2 input folder, hash check of every model file).
+- [ ] Parity re-check Dart vs native with the new models, `make phase2-assets`, adaptive APK rebuilt and its SHA-256
+      recorded here (steps 3–5).
 - [ ] Pilot (dev session 90) → `requirement.p95_bound_ms` by `benchkit rq1-pilot-bounds` (step 4, ADR-0019 item 9),
       dated amendment to ADR-0019, `benchkit export-protocol`, APK rebuilt.
 - [ ] Campaign s01–s08 per device (step 5).
 
-### 10.3 Steps on the author's PC (PowerShell, repo root, branch `claude/determined-wozniak-5oo0e5`)
-Step 1, inputs (needs images.cocodataset.org; downloads the 241 MB annotation zip once into `models/cache/`):
+### 10.3 Steps on the author's PC (PowerShell, repo root, branch `claude/kind-pasteur-reu8w4`)
+Updated 2026-12-10. The branch changed: `claude/kind-pasteur-reu8w4` = the Phase 2 work of
+`claude/determined-wozniak-5oo0e5` + the Phase 1 v0.3.1 corrections from `main` + the official-model integration
+(ADR-0019) + the RQ2 analyze step (ADR-0020). Every run below is a **dev run** (`--dev`, files in
+`data/raw/phase2/dev/`, never analysed) except step 9.
+
+Step 0, once: branch, Python packages, PYTHONPATH for this PowerShell window. Commit or stash local changes first.
+```powershell
+git fetch origin
+git switch claude/kind-pasteur-reu8w4
+pip install -r analysis/requirements.txt pillow tensorflow
+$env:PYTHONPATH = "analysis"
+```
+
+Step 1, inputs (needs images.cocodataset.org; downloads the 241 MB annotation zip once into `models/cache/`).
+Writes 50 test images to `assets/inputs-phase2/vision/`, 100 calibration images to
+`assets/inputs-phase2/calibration/` and the manifest. Commit only the manifest (images are git-ignored):
 ```powershell
 python models/scripts/fetch_coco_inputs.py
 git add models/inputs-phase2.yaml; git commit -m "data(inputs): Phase 2 COCO input manifest (ADR-0019)"
 ```
-Step 2, models (TensorFlow only for MobileNetV3; prints the lock with hashes and the sanity check):
+
+Step 2, models (TensorFlow is needed only for MobileNetV3). Writes `models/phase2/*.tflite` (git-ignored) and
+`models/phase2/export-lock.json`:
 ```powershell
 python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration
+Get-Content models/phase2/export-lock.json
 ```
-Step 3, dev re-test on the Hot 8 (old stub models are fine here: it checks the app, not the models). It covers the
-ADR-0017 fixes, the factorial mode, and one heat run whose injection detail logs the battery temperature every 60 s:
+Check in the lock: `efficientdet_lite0_coco/int8` sha256 starts with `2e04c53b`; `mobilenetv3_large_imagenet/int8`
+has `input_quantization` close to `[1.0, 0]` (scale 1, zero point 0; the app refuses the file otherwise). Copy the two
+MobileNet `sha256` values into `models/manifest-phase2.yaml` (`variants.fp32.sha256`, `variants.int8.sha256`, replacing
+`null`) and commit the manifest. `models/phase2/` is git-ignored: paste the lock text into the chat for the record.
+Dev runs work without the hashes (the app logs the measured hash); campaign runs refuse a `null` hash.
+
+Step 3, app assets (what `make phase2-assets` does): protocol with model hashes, knowledge base, and the model and
+image files copied into the app after their hashes are checked. `stage_phase2_assets.py` must end without `ERROR`:
 ```powershell
-git fetch origin; git checkout claude/determined-wozniak-5oo0e5
+python -m benchkit export-protocol
+python -m benchkit knowledge-base data/raw
+python models/scripts/stage_phase2_assets.py
+```
+
+Step 4, build the adaptive APK:
+```powershell
 cd apps/flutter_bench
+flutter pub get
 flutter build apk --release -t lib/main_adaptive.dart
 Move-Item build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-release-adaptive.apk -Force
-cd ../..
-python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 5 --models efficientdet_lite0 --controllers interaction_aware --scenarios steady heat --install --dev --cooldown 30
-python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 6 --mode factorial --models efficientdet_lite0 --config-ids cpu1_fp32_dart cpu4_fp32_dart --scenarios steady drift load drift+load heat --dev --cooldown 30
+Get-FileHash build/app/outputs/flutter-apk/app-release-adaptive.apk
 ```
-Expect: no `fingerprint` drift event at iteration 0; few configuration switches; `battery_temp_c` filled; ten
-factorial files whose records have `scenario_factors` matching the cell, `injections` set, threads changed in `drift`
-(cpu1 → 4, cpu4 → 1), the stressor on in `load`, and in `heat` a detail like `preheated 900 s, ended: timeout, api 28,
-… curve 0:22.0 60:… 600:…`. The 600 s value, rounded down, is `target_battery_temp_c` (ADR-0019 item 7).
-Results: (to fill).
+Write the APK SHA-256 in the results below.
 
-Step 4, pilot (after app integration; a dev run of the full RQ1 session with the reserved session number 90, never
-analysed):
+Step 5, parity Dart vs native pre-processing with the new models (phone connected, `adb devices` shows it):
+```powershell
+flutter test integration_test/native_preprocess_parity_test.dart -d <serial>
+cd ../..
+```
+Expect: `All tests passed!` and one `[PARITY] <model> <precision> max|diff|=… digest_mismatches=0/50
+distinct_digests=…` line per model and precision (tolerance 4 levels, 4/255 for float inputs). `distinct_digests`
+must be well above 1 (the model really reacts to the images). A failure blocks the campaign: send the `[PARITY]` lines.
+If only `digest_mismatches` is above 0 while `max|diff|` is within tolerance, the two decoders differ on a borderline
+image: that needs a documented decision, not a silent fix.
+
+Step 6, Hot 8 heat curve and factorial check with the official detector (heat ends at the 900 s cap in dev mode, the
+detail logs the battery temperature every 60 s):
+```powershell
+python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 6 --mode factorial --models efficientdet_lite0_coco --config-ids cpudef_int8_dart cpu1_int8_native cpu4_int8_native --scenarios steady drift load drift+load heat --install --dev --cooldown 30
+```
+Expect: 15 files `*_factorial-<cell>_s06.jsonl`; `output_digest` like `det:<n>:<class>` (not all identical);
+`threads_observed` changed in `drift` (cpu1 → 4, cpu4 → 1); the stressor on in `load`; in `heat` a detail like
+`preheated 900 s, ended: timeout, api 28, … curve 0:… 60:… 600:…`. The 600 s value, rounded down, is
+`factors.heat.target_battery_temp_c` (ADR-0019 item 7).
+
+Step 7, RQ2 analyze step on the device (interaction-aware loop, 300 iterations in dev mode, drift at 100, load from
+100 to 200). In a second window, `adb logcat -s flutter` shows the `[DRIFT]` and `[ENVELOPE]` lines with the
+attributed set:
+```powershell
+python -m benchkit phase2-run -d dev-infinix-mobility-limited-infinix-x650c -k 7 --models efficientdet_lite0_coco --controllers interaction_aware single_source --scenarios steady drift load drift+load --dev --cooldown 30
+```
+Expect: in `drift` an event near iteration 100 with `U1`; in `load` one with `U3_load` (on Android 9 from the CPU/wall
+ratio, so it may be missed); in `drift+load` both; in `steady` few or no events; `single_source` records with no
+`uncertainty_attribution`. These are dev defaults (W 20, width 0.2), not calibrated values: send the files, do not
+judge accuracy from them. The knowledge base has priors only for the Phase 1 stand-in model ids, so with the official
+models the planner starts from the plugin default without priors and `kb_expected_ms` is empty (no knowledge-base
+check): expected today; Phase 2 priors come from the calibration sweep (§2) before RQ2/RQ3.
+
+Step 8, the same as steps 6 and 7 on the Smart 7 (Android 12: thermal status exists, so heat ends at `moderate`):
+use `-d dev-infinix-x6515` (check the id with `python -m benchkit devices`).
+
+Step 9, pilot (dev session 90, the full RQ1 session, about 2 h per device; never analysed), then the bound:
 ```powershell
 python -m benchkit phase2-run -d <device_id> -k 90 --mode factorial --models mobilenetv3_large_imagenet efficientdet_lite0_coco --install --dev
 python -m benchkit rq1-pilot-bounds data/raw/phase2/dev/<device_id>
 ```
-Paste the printed `p95_bound_ms` mapping into `benchmark-spec/protocol-adaptive.yaml`, date it in ADR-0019, then
-`python -m benchkit export-protocol` and rebuild the APK. Run the pilot on each campaign device before its s01.
+Paste the printed `p95_bound_ms` mapping into `benchmark-spec/protocol-adaptive.yaml`, date it in ADR-0019 (with the
+heat target from step 6), then `python -m benchkit export-protocol` and rebuild the APK (step 4). Run the pilot on
+each campaign device before its s01.
 
-Step 5, campaign (8 sessions per device; heat blocks run last in each session; non-heat runs wait for ≤ 30 °C):
+Step 10, campaign (8 sessions per device; heat blocks run last in each session; non-heat runs wait for ≤ 30 °C):
 ```powershell
 python -m benchkit phase2-run -d <device_id> -k 1 --mode factorial --models mobilenetv3_large_imagenet efficientdet_lite0_coco
 python -m benchkit rq1-analyze
 ```
+
+After each step, push the dev files and the commits to the branch, or send the files, so the agent can check them:
+`git add data/raw/phase2/dev; git commit -m "data(exp-003): dev re-test <date> (not campaign data)"; git push`.
+
+Results 2026-12-10: (to fill: APK SHA-256, parity output, heat curve, step 7 observations).

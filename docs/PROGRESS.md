@@ -3,7 +3,7 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-09 · **Current phase:** Phase 2 (self-adaptive extension). RQs switched to the co-author's three (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). The P2-RQ1 factorial pipeline (app + benchkit) is written and tested; no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 22 TBDs; RQ1 needs only 2, set by dated rules, ADR-0019) · **Branch:** `claude/determined-wozniak-5oo0e5` (from `phase2-adaptive` `c5a5022`; pushed) · **Audit:** `docs/phase2/status-audit.md`
+**Last updated:** 2026-12-10 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). Official models integrated in the adaptive app (ADR-0019); RQ2 analyze step (envelope, set-valued attribution) and its scoring written and tested (ADR-0020); no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 27 TBDs; RQ1 needs 4: the bound and heat target by dated rules, the two MobileNet hashes from the author's export, ADR-0019) · **Branch:** `claude/kind-pasteur-reu8w4` (= `claude/determined-wozniak-5oo0e5` + `main` v0.3.1 merge + 2026-12-10 work; pushed) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
 Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
@@ -23,23 +23,33 @@ exist. **No Phase 2 data exists yet.**
    EfficientDet-Lite0 int8 only, MobileNetV3-Large ImageNet fp32 + int8, no QA; 50 + 100 COCO images by a fixed rule;
    RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
    gate, bound = 1.5 × pilot p95 per device × model.
-2. [ ] **Author's PC (EXP-003 §10.3 steps 1–3):** `fetch_coco_inputs.py` (commit `models/inputs-phase2.yaml`),
-   `export_phase2_models.py` (send `models/phase2/export-lock.json`), then the Hot 8 dev re-test with the heat run.
-   Expect: no fingerprint alarm, few switches, `battery_temp_c` filled, factorial files `*_factorial-<cell>_s06.jsonl`
-   that validate apart from the `-dev` version, and a heat detail with the battery curve → `target_battery_temp_c`.
-3. [ ] **Agent: integrate the official models in both apps** (registry ids `mobilenetv3_large_imagenet`,
-   `efficientdet_lite0_coco`; uint8 detector input; outputs by index; 1000-class classifier; inputs from
-   `assets/inputs-phase2/`), hashes from the author's export lock into `models/manifest-phase2.yaml`, parity re-check,
-   `make phase2-assets`. Then the pilot (dev session 90) → `benchkit rq1-pilot-bounds` → bound into the protocol →
-   campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
+2. [ ] **Author's PC, device test (EXP-003 §10.3, steps 0–8; planned 2026-12-10):** switch to
+   `claude/kind-pasteur-reu8w4`; `fetch_coco_inputs.py` (commit `models/inputs-phase2.yaml`);
+   `export_phase2_models.py` (MobileNet hashes into `models/manifest-phase2.yaml`, paste the lock); `export-protocol`,
+   `knowledge-base`, `stage_phase2_assets.py`; adaptive APK (record its SHA-256); parity test with the new models;
+   Hot 8 factorial + heat curve with `efficientdet_lite0_coco` (→ `target_battery_temp_c`); dev `interaction_aware` /
+   `single_source` runs to see `[ENVELOPE]` and the attributed sets; the same on the Smart 7. Push or send the dev files.
+3. [ ] **Pilot and campaign (EXP-003 §10.3 steps 9–10):** pilot (dev session 90) per device → `benchkit
+   rq1-pilot-bounds` → bound and heat target into the protocol with a dated ADR-0019 amendment → `export-protocol`,
+   rebuild → campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
    **First RQ1 results are promised to the co-author by 2026-12-31.**
-4. [ ] **TAAS manuscript received 2026-12-09** (co-author's reply: plan and next steps fine, expects first RQ1
-   results). Not committed (accepted manuscript, not ours to redistribute). Re-check the plan and the literature
-   note `literature/notes/camara2026-uncertainty-interaction.md` against it.
-5. [ ] Device checks still open from 2026-12-02: cpu2 calibration and the Smart 7 (Android 12, thermal status exists);
-   `flutter test integration_test/native_preprocess_parity_test.dart`; build with `LITERT_OVERRIDE` and check it loads.
-6. [ ] RQ2/RQ3 code (after RQ1 starts): uncertainty envelope (`analyze.envelope`), set-valued attribution
-   (`uncertainty_attribution`), single_source without attribution, RQ2 accuracy metric in benchkit.
+4. [x] **Official models in the adaptive app** (2026-12-10, ADR-0019): Phase 2 model registry from `protocol.json`
+   `model_files`, SHA-256 check of every model file (campaign refuses a `null` hash), raw uint8 detector input with an
+   input-quantisation check, classifier and detector tasks with outputs by index, inputs from `assets/inputs-phase2/`,
+   `stage_phase2_assets.py`, parity test over the official models. The separate native benchmark app is Phase 1 only
+   and is not used in Phase 2 runs.
+5. [x] **TAAS final version read in full** (2026-12-10; manuscript received 2026-12-09, not committed, not ours to
+   redistribute). Literature note §0 rewritten from the full text; paper background, approach, evaluation,
+   discussion and threats aligned (AI-draft; **author to read**). Changes it caused: the second relevance clause
+   ("substantially more likely") as an RQ1 secondary measure, the I-near-0 wording, envelope as a model error bound,
+   attribution from surrogates (ADR-0020).
+6. [x] **RQ2 analyze step** (2026-12-10, ADR-0020; **author to read**): per-stage envelope with knowledge-base check,
+   set-valued attribution from surrogates (U1, U3_thermal, U3_load; fallback U4/U5), re-exploration on violation,
+   single_source without fingerprint/envelope/attribution; `benchkit rq2-analyze` (first-event and all-event accuracy,
+   misses, false alarms, detection and attribution delay, macro over cells). Thresholds TBD until calibration.
+   Open: the knowledge base has priors only for the Phase 1 stand-in model ids; RQ2/RQ3 need priors for the official
+   models from the Phase 2 calibration sweep (extend `benchkit knowledge-base`, ADR needed).
+6b. [ ] Device checks still open from 2026-12-02: cpu2 calibration; build with `LITERT_OVERRIDE` and check it loads.
 7. [ ] Fix the remaining TBDs (planner, detector, envelope, energy) in the pre-registration ADR, set `status: frozen`.
    Runbook decisions: the order clause; which idle run is subtracted for "energy above idle".
 8. [ ] Register mid and high tier devices (`scripts/adb/register_device.py`, `scripts/adb/energy.py probe`) (P2-M4).
@@ -75,13 +85,19 @@ exist. **No Phase 2 data exists yet.**
 - **2026-12-09 · Agent work under the author's delegation.** RQ1 pre-registration written (ADR-0019). One refinement
   to report to the co-author with the first results: the p95 bound is per device × model (same relative headroom on
   every phone), not one value per model.
+- **2026-12-09 · TAAS accepted manuscript received** from the co-author (email with the PDF attached; the 2026-12-04 email
+  had none). Not stored in the repo.
+- **2026-12-10 · Agent work under the author's delegation.** Branch moved to `claude/kind-pasteur-reu8w4` (includes the
+  `main` v0.3.1 merge). Official models integrated in the adaptive app; RQ2 analyze step and scoring (ADR-0020); paper
+  and literature note aligned with the full TAAS text. To report with the first RQ1 results: the secondary "more likely"
+  measure and the wording that I ≈ 0 is not "no interaction".
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist
 - [x] P2-M0 · Scope & freeze (2026-11-22)
 - [x] P2-M1 · Refined plan to the co-author (sent 2026-12-04; RQs restructured by the co-author, ADR-0018)
 - [ ] P2-M2 · Spec. Draft is done (protocol-adaptive v2.0.0, schema 1.3); RQ1 parameters fixed (ADR-0019) except the two pilot-derived values; RQ2/RQ3 TBDs open.
-- [ ] P2-M3 · Adaptive loop, native pre-processing, drift detection/injection. Code and unit tests are done; **device verification is pending**.
+- [ ] P2-M3 · Adaptive loop, native pre-processing, drift detection/injection, official models, RQ2 analyze step (envelope, attribution). Code and unit tests are done (Flutter 60, pytest 156 + 1 adb-only failure in the container); **device verification is pending** (EXP-003 §10.3).
 - [ ] P2-M4 · Devices registered + energy probe (4–6 devices). Scripts are ready.
 - [ ] P2-M5 · Campaign `EXP-003` (Jan 2027). Runbook is drafted.
 - [ ] P2-M6 · Analysis. Pipeline is ready (`make phase2-analyze`).
@@ -93,12 +109,13 @@ exist. **No Phase 2 data exists yet.**
 |---|---|
 | 00-abstract | structure only (AI-draft) |
 | 01-introduction | AI-draft from Phase 1 macros and the design; author rewrite needed |
-| 02-background | AI-draft; uncertainty-interaction paragraph added 2026-12-02 (TAAS cited for its abstract only). NestDNN, Band, LiteReconfig and Raemaekers are verified in the BibTeX but still unread |
+| 02-background | AI-draft; uncertainty-interaction paragraph rewritten 2026-12-10 from the full TAAS text. NestDNN, Band, LiteReconfig and Raemaekers are verified in the BibTeX but still unread |
 | 03-phase1 | AI-draft; numbers via generated macros only |
-| 04-approach | AI-draft from ADR-0012/0013; parameters `\todo` |
-| 05-evaluation | AI-draft from the protocol; TBDs `\todo` |
+| 01-introduction (contributions) | one item per RQ since 2026-12-10 (AI-draft) |
+| 04-approach | AI-draft from ADR-0012/0013/0020 (envelope and attribution added 2026-12-10); parameters `\todo` |
+| 05-evaluation | AI-draft from the protocol; RQ2 scoring and the RQ1 secondary measure added 2026-12-10; TBDs `\todo` |
 | 06-results / 09-conclusion | `\todo` only (no data) |
-| 07-discussion / 08-threats | framing plus known threats |
+| 07-discussion / 08-threats | framing (confluence, interaction profiles, CH-T2) plus known threats (surrogate threat added 2026-12-10) |
 
 ## Open questions / blockers (Phase 2)
 - Thresholds N, M, K, X and the other TBDs in `docs/01-research-questions.md` and `protocol-adaptive.yaml`: **author to fix before the campaign**.

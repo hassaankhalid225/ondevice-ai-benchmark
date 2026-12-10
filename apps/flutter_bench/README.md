@@ -56,9 +56,9 @@ adb pull /sdcard/Android/data/pk.edu.uos.bench.flutter_bench/files/results/ data
 
 ---
 
-## Adaptive mode (Phase 2, protocol-adaptive v1.0.0)
+## Adaptive mode (Phase 2, protocol-adaptive 2.0.0 draft)
 
-A separate Dart entry point (`lib/main_adaptive.dart`) implements the MAPE-K loop of ADR-0012/0013.
+A separate Dart entry point (`lib/main_adaptive.dart`) implements the MAPE-K loop of ADR-0012/0013/0020.
 Benchmark mode (`lib/main.dart`, `lib/src/{config,harness,tasks,metrics,export,ui}`) is unchanged; the
 only shared edits are one channel registration line in `MainActivity.kt`, the `:stress` service in the
 manifest, an opt-in `LITERT_OVERRIDE` block in `android/app/build.gradle`, and two small asset folders.
@@ -68,11 +68,14 @@ manifest, an opt-in `LITERT_OVERRIDE` block in `android/app/build.gradle`, and t
 | `lib/src/adaptive/config_space.dart` | configuration space and `config_id` |
 | `lib/src/adaptive/fingerprint.dart` | runtime fingerprint: `TfLiteVersion()`, library SHA-256, threads observed (Analyze) |
 | `lib/src/adaptive/page_hinkley.dart` | two-sided Page-Hinkley change detector (Analyze) |
-| `lib/src/adaptive/mape_k.dart` | Monitor → Analyze → Plan step, drift attribution |
+| `lib/src/adaptive/mape_k.dart` | Monitor → Analyze → Plan step |
+| `lib/src/adaptive/analyze.dart` | uncertainty envelope per stage and set-valued attribution from surrogates (U1, U3_thermal, U3_load; U4/U5), ADR-0020 |
+| `lib/src/adaptive/adaptive_models.dart` | model registry: Phase 2 official models (files and SHA-256 from `protocol.json` `model_files`) and Phase 1 stand-ins (dev only) |
+| `lib/src/adaptive/phase2_tasks.dart` | ImageNet classifier and COCO detector tasks for the official models (outputs by index) |
 | `lib/src/adaptive/selector.dart` | prior-seeded discounted-UCB / ε-greedy planner with budget, switch cost, hysteresis, memory cap |
 | `lib/src/adaptive/knowledge_base.dart` | Knowledge: reads `assets/kb/knowledge_base.json` |
-| `lib/src/adaptive/vision_preprocess.dart` | Dart and native pre-processing paths |
-| `lib/src/adaptive/adaptive_runner.dart` | Execute, injections, energy sampling, schema 1.2 records |
+| `lib/src/adaptive/vision_preprocess.dart` | Dart and native pre-processing paths, input encodings (float 0..1, float 0..255, int8, raw uint8) |
+| `lib/src/adaptive/adaptive_runner.dart` | Execute, injections, energy sampling, model hash and input-quantisation checks, schema 1.3 records |
 | `android/.../AdaptiveChannels.kt`, `StressService.kt` | native decode/resize, battery, library hash, background stressor |
 
 ### Build (APK goes to a separate file so the Phase 1 benchmark APK is not overwritten)
@@ -82,16 +85,23 @@ flutter build apk --release -t lib/main_adaptive.dart
 Move-Item build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-release-adaptive.apk -Force
 # Drift-injection build (runtime_version scenario): set LITERT_OVERRIDE=<litert version> before building.
 ```
-Before building, generate the assets with `benchkit` (Task 5): `assets/adaptive/protocol.json`,
-`assets/adaptive/campaign.json`, `assets/kb/knowledge_base.json`.
+Before building, generate the assets (repo root, `PYTHONPATH=analysis`; `make phase2-assets` does all three):
+```powershell
+python -m benchkit export-protocol              # assets/adaptive/protocol.json (with model_files and hashes)
+python -m benchkit knowledge-base data/raw      # assets/kb/knowledge_base.json
+python models/scripts/stage_phase2_assets.py    # assets/models-phase2/*.tflite + assets/inputs-phase2/vision/*.jpg, hash-checked
+```
+`assets/adaptive/campaign.json` comes from `benchkit campaign-config` after the calibration sweep. The model files and
+COCO images are git-ignored; they come from `models/scripts/export_phase2_models.py` and `fetch_coco_inputs.py`
+(EXP-003 §10.3). Campaign runs refuse a model whose hash is `null` in the protocol or differs from the file.
 
 ### Run
 ```powershell
-adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode run --es model efficientdet_lite0 `
-  --es controller interaction_aware --es scenario steady --ei session 1 --ez autorun true
+adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode run --es model efficientdet_lite0_coco `
+  --es controller interaction_aware --es scenario steady --ei session 1 --ez dev true --ez autorun true
 # P2-RQ1 factorial run (fixed configuration, factor cell, no loop; ADR-0018):
-adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode factorial --es model efficientdet_lite0 `
-  --es controller fixed --es config_id cpu4_fp32_dart --es scenario drift+load --ei session 1 --ez autorun true
+adb shell am start -n pk.edu.uos.bench.flutter_bench/.MainActivity --es mode factorial --es model efficientdet_lite0_coco `
+  --es controller fixed --es config_id cpu4_int8_native --es scenario drift+load --ei session 1 --ez autorun true
 ```
 Extras: `mode` (`run`|`calibration`|`factorial`|`idle`), `model`, `controller` (`default`|`best_static`|
 `single_source`|`interaction_aware`|`oracle`|`fixed`; 1.0.0 `adaptive` still accepted), `scenario` (factor cell:
@@ -100,9 +110,12 @@ accepted), `config_id` (calibration, factorial, idle), `session`, `energy` (true
 Output: `/sdcard/Android/data/pk.edu.uos.bench.flutter_bench/files/results_phase2/*.jsonl` (schema 1.3).
 Usually you do not launch by hand: `python -m benchkit phase2-run` (modes `run`, `calibration`, `factorial`) does it.
 
-- **Pre-registration guard:** with unresolved (`null`) protocol parameters a run is refused unless `dev=true`.
-  Dev runs stamp `protocol_version: "1.0.0-dev"`, which fails the result schema, so they can never be
-  validated into `data/raw/`.
+- **Models:** Phase 2 ids are `mobilenetv3_large_imagenet` (fp32, int8) and `efficientdet_lite0_coco` (int8 only).
+  The Phase 1 stand-ins (`efficientdet_lite0`, `mobilenetv3_large`, …) run only in dev runs.
+- **Pre-registration guard:** with unresolved (`null`) protocol parameters a run is refused unless `dev=true`
+  (factorial runs check only the RQ1 parameters). Dev runs stamp `protocol_version: "<version>-dev"`, which fails
+  the result schema, so they can never be validated into `data/raw/`.
+- **Logs:** `adb logcat -s flutter` shows `[DRIFT]` and `[ENVELOPE]` lines with the attributed set of sources.
 - **Threads:** set through `InterpreterOptions.threads` only. The explicit `XNNPackDelegateOptions`
   path crashed on 2026-11-21 (struct mismatch with LiteRT 2.20), so it is not used. Whether the requested
   threads are effective is **not yet verified on a device**: check `runtime_fingerprint.threads_observed`.

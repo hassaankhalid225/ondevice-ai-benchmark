@@ -133,6 +133,12 @@ run:     for i in 0 ..< iterations_per_run:
   still run, so the measured overhead differs only by the planner.
 - Drift injection (`scenario = drift_injected`) is performed by a harness component outside the loop,
   logged in `injection`, and never signalled to the loop.
+- Analyze (ADR-0020): Page-Hinkley per stage plus a per-stage uncertainty envelope (`analyze.envelope`); every alarm
+  or violation carries the attributed set `uncertainty_attribution`, computed only from surrogates (fingerprint and
+  observed threads, thermal status / battery temperature, other-process CPU or own CPU/wall ratio), never from
+  latency. `single_source` runs no fingerprint check, no envelope and no attribution.
+- Models (ADR-0019): before the run every model file is hashed and compared with `model_files` in `protocol.json`
+  (campaign runs refuse a mismatch or a `null` hash); a uint8 input must have the pre-registered quantisation.
 
 ### 7.4 Output
 - Schema 1.3 records (`schema_version: "1.3"`, `protocol_version: "2.0.0"`), JSONL (ADR-0018). 1.0.0-dev

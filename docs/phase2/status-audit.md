@@ -15,33 +15,39 @@ been run on a phone since 2026-12-02.
 > scripts on the author's PC, integrate the official models in both apps, parity re-check, pilot, campaign.
 > The table below is the state before this update.
 
+> **Update 2026-12-10 (branch `claude/kind-pasteur-reu8w4`, ADR-0020):** official models integrated in the adaptive
+> app (registry, hash checks, uint8 inputs with quantisation check, tasks, parity test, asset staging); TAAS read in
+> full (note §0) and the paper aligned; RQ2 analyze step (envelope, set-valued attribution, single_source without
+> attribution) and `benchkit rq2-analyze`; RQ1 secondary "more likely" measure. The table below is updated to this
+> state. Device verification of all of it is EXP-003 §10.3 (planned 2026-12-10).
+
 ## Status table
 
 | # | Item | Status | Evidence | What is missing |
 |---|---|---|---|---|
 | 1.1 | Project overview, Phase 2 section | Done | `docs/00-project-overview.md` (RQ ids updated 2026-12-09) | – |
 | 1.2 | RQs and hypotheses | Done | `docs/01-research-questions.md` (P2-RQ1..3, H-P2.1a–H-P2.3c), ADR-0018 | thresholds TBD (author) |
-| 1.3 | Roadmap milestones | Partial | `docs/05-roadmap.md` | milestones still end at the 4 Dec plan; add "RQ1 results by 31 Dec", January devices |
+| 1.3 | Roadmap milestones | Done | `docs/05-roadmap.md` (P2-M3b RQ1 results 2026-12-31, devices in January; 2026-12-10) | – |
 | 1.4 | PROGRESS collaboration log | Done | `docs/PROGRESS.md` (entries to 2026-12-09) | – |
 | 1.5 | ADRs: scope/freeze, architecture, drift detection, energy | Done | ADR-0011..0014, plus 0015–0018 | – |
-| 1.6 | Literature: TAAS roadmap and Li 2024 | Partial | `literature/reading-list.md`, verified BibTeX, notes on the open sources | **Blocked on me:** accepted TAAS manuscript never arrived (no attachment on 4 Dec) |
+| 1.6 | Literature: TAAS roadmap and Li 2024 | Done | TAAS manuscript received 2026-12-09, read in full; `literature/notes/camara2026-uncertainty-interaction.md` §0 | author to re-read; manuscript not stored |
 | 2 | Refined plan for the co-author | Done | `docs/phase2/refined-plan.md`; sent 2026-12-04 | superseded in its RQ part by ADR-0018 |
-| 3.1 | `protocol-adaptive.yaml` | Partial | 2.0.0 draft: factors, cells, requirement, rq1, analyze, controllers; `benchkit export-protocol` runs | 33 TBDs (**blocked on me**), model ids |
+| 3.1 | `protocol-adaptive.yaml` | Partial | 2.0.0 draft: factors, cells, requirement, rq1, analyze (ADR-0020), controllers, model files; `benchkit export-protocol` runs | 27 TBDs; RQ1 needs 4 (bound, heat target, two MobileNet hashes) |
 | 3.2 | Result schema + tests | Done | schema 1.3; `analysis/tests/test_schema_v13.py`, `test_schema_v12.py` pass; Phase 1 sample still validates | – |
 | 3.3 | Harness contract, adaptive mode | Done | `benchmark-spec/harness-contract.md` §7 (2.0.0 naming, factorial mode) | – |
 | 4.1 | Runtime fingerprint | Done | `fingerprint.dart`; Hot 8 dev test 2026-12-02 | re-test after ADR-0017 fix (**blocked on me**) |
 | 4.2 | Per-stage monitor | Done | `adaptive_runner.dart`; Hot 8 dev test | – |
-| 4.3 | Native pre-processing + parity test | Partial | `integration_test/native_preprocess_parity_test.dart` | must run on device; re-run with official models |
+| 4.3 | Native pre-processing + parity test | Partial | `integration_test/native_preprocess_parity_test.dart` (official models and encodings, 2026-12-10) | must run on device (EXP-003 §10.3 step 5) |
 | 4.4 | Drift-injection build flavor | Partial | `LITERT_OVERRIDE` in `android/app/build.gradle` | never built and loaded on a phone |
-| 4.5 | Analyze: fingerprint → envelope → attribution | Partial | fingerprint first; Page-Hinkley per stage; attribution thermal/load/unknown | envelope not implemented; attribution not set-valued (U1/U3/U4/U5); no `/proc/stat` on Android 9 |
+| 4.5 | Analyze: fingerprint → envelope → attribution | Done | `analyze.dart`, `mape_k.dart`, `analyze_test.dart` (14 tests); ADR-0020 | thresholds TBD; device run; Android 9 load surrogate is indirect |
 | 4.6 | Selector with hysteresis | Done | `selector.dart`, `selector_test.dart` (pass) | device re-test |
-| 4.7 | Controllers incl. single-source | Partial | `interaction_aware`, `single_source` (no fingerprint check) in app and benchkit | single_source still gets detector attribution; no unit test of the difference |
+| 4.7 | Controllers incl. single-source | Done | `single_source`: no fingerprint, envelope or attribution (unit-tested) | device run |
 | 4.8 | Factor cells and factorial mode (RQ1) | Done | `scenario_factors.dart` + tests; `--es mode factorial`; schema 1.3 records | device run |
-| 4.9 | Official models and real images (ADR-0016) | Not started | candidates hash-checked (`docs/phase2/model-candidates.md`) | **Blocked on me:** detection precision, QA in or out |
-| 5.1 | `benchkit knowledge-base` | Done | `knowledge_base.py`, tests pass | rebuild for official models |
+| 4.9 | Official models and real images (ADR-0016) | Partial | ADR-0019; `adaptive_models.dart`, `phase2_tasks.dart`, `stage_phase2_assets.py`, tests | export and COCO fetch on the author's PC; device run |
+| 5.1 | `benchkit knowledge-base` | Done | `knowledge_base.py`, tests pass | priors for the official models from the Phase 2 calibration sweep (ADR needed) |
 | 5.2 | Controller comparison | Done | `phase2.compare_controllers` (interaction_aware vs default, best_static, single_source, oracle) | – |
 | 5.3 | RQ1 analysis | Done | `benchkit/rq1.py`, `rq1-analyze`, `test_rq1.py` (synthetic) | – |
-| 5.4 | RQ2 metrics (attribution accuracy, delay) | Partial | `drift_metrics` (delay, false alarms, recovery) | set-valued attribution accuracy against `injections` |
+| 5.4 | RQ2 metrics (attribution accuracy, delay) | Done | `benchkit/rq2.py`, `rq2-analyze`, `test_rq2.py` (11 synthetic tests) | – |
 | 5.5 | Runner (ADB orchestration) | Done | `phase2-run` modes run / calibration / factorial; `test_runner_phase2.py` | – |
 | 6.1 | Device matrix, 4–6 devices | Partial | `docs/04-device-matrix.md` | device names TODO (**blocked on me**) |
 | 6.2 | EXP log | Done | `experiments/EXP-003-adaptive.md` (§10 RQ1 plan added) | – |
@@ -56,18 +62,29 @@ counted as done until it has run on a phone.
 
 | Task | Rows | Done | Partial | Not started | % |
 |---|---|---|---|---|---|
-| 1 Docs | 6 | 4 | 2 | 0 | 83 |
+| 1 Docs | 6 | 6 | 0 | 0 | 100 |
 | 2 Plan | 1 | 1 | 0 | 0 | 100 |
 | 3 Spec | 3 | 2 | 1 | 0 | 83 |
-| 4 App | 9 | 4 | 4 | 1 | 67 |
-| 5 Analysis | 5 | 4 | 1 | 0 | 90 |
+| 4 App | 9 | 6 | 3 | 0 | 83 |
+| 5 Analysis | 5 | 5 | 0 | 0 | 100 |
 | 6 Devices | 3 | 2 | 1 | 0 | 83 |
 | 7 Paper skeleton | 1 | 1 | 0 | 0 | 100 |
 | 8 Bookkeeping | 1 | 1 | 0 | 0 | 100 |
-| **All** | **29** | **19** | **9** | **1** | **81** |
+| **All** | **29** | **24** | **5** | **0** | **91** |
 
 This measures the code and documents only. No Phase 2 data exists yet: the RQ1 campaign (official models, factorial
 cells on the Hot 8 and Smart 7) has not started, so progress towards the paper's results is near 0 %.
+
+## Build health (2026-12-10 in the cloud container)
+
+| Check | Result |
+|---|---|
+| Python `benchkit` tests | 156 passed; `test_find_adb` fails only because the container has no `adb` |
+| `ruff check analysis/benchkit analysis/tests` | clean |
+| Flutter analyzer (`lib`, `test`, `integration_test`) | no issues |
+| Flutter tests (`test/adaptive`) | 60 passed |
+| Android APK builds, Kotlin (`AdaptiveChannels.kt`) | **not run**: no Android SDK in the container |
+| `paper-phase2` | not re-compiled (no TeX engine in this container) |
 
 ## Build health (run 2026-12-09 in the cloud container)
 
@@ -97,7 +114,7 @@ checked 2026-12-09). Not a change to Phase 1. On Windows the check passes; a fut
 <tag>:<path>` blobs so it does not depend on line endings.
 
 ## Docs out of date (found in this audit)
-- `docs/05-roadmap.md`: Phase 2 milestones end at the 4 Dec plan.
+- `docs/05-roadmap.md`: Phase 2 milestones end at the 4 Dec plan. (Fixed 2026-12-10.)
 - `docs/04-device-matrix.md`: Phase 2 device names still TODO.
 - `literature/notes/camara2026-uncertainty-interaction.md`, `docs/phase2/refined-plan.md`: use the retired RQ-A ids
   (kept as dated records of what was sent).

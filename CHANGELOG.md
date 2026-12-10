@@ -3,6 +3,33 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-10: Official models in the app, RQ2 analyze step (ADR-0020), paper aligned with the full TAAS text
+
+### Decisions
+- ADR-0020 (under the author's delegation, review pending): per-stage uncertainty envelope (self-referenced windows,
+  one violation per episode, knowledge-base check of the reference); set-valued attribution from observable surrogates
+  only (U1, U3_thermal, U3_load; fallback U4/U5); envelope violations re-explore; RQ2 scoring (first-event and
+  all-event accuracy against the applied factors, misses, false alarms, delays); RQ1 secondary "more likely" measure.
+
+### Added
+- App: Phase 2 model registry with hash checks, raw uint8 inputs with a quantisation check, classifier and detector
+  tasks for the official models, Phase 2 input folder (ADR-0019); `analyze.dart` (envelope, attribution) wired into
+  the MAPE-K loop and the records; 25 new unit tests.
+- `models/scripts/stage_phase2_assets.py` (verified copy of models and images into the app); export lock records the
+  input quantisation.
+- `benchkit.rq2` and CLI `rq2-analyze`; `rq1` share of sessions above the bound and `more_likely_diff` with CI.
+
+### Changed
+- Branch `claude/kind-pasteur-reu8w4` now carries the Phase 2 work plus the `main` v0.3.1 merge.
+- `protocol-adaptive.yaml` 2.0.0 draft: analyze rules, scoring definitions and the RQ1 secondary clause (thresholds
+  TBD; 27 TBDs, 4 for RQ1). Schema 1.3: optional `kb_check` and `uncertainty_attribution` in `envelope_violation`.
+- EXP-003 §10.3: runbook for the 2026-12-10 device test (steps 0–10, PowerShell).
+
+### Paper
+- `paper-phase2`: background, approach (envelope, attribution), evaluation (workflow mapping, RQ2 scoring, RQ1
+  secondary measure, I-near-0 wording), discussion framing, surrogate threat, contributions one per RQ (AI-draft).
+- Literature: TAAS note rewritten from the full text (§0); reading list and BibTeX author accent updated.
+
 ## 2026-12-09 (later): P2-RQ1 pre-registration (ADR-0019)
 
 ### Decisions
