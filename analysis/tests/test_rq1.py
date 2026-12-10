@@ -176,3 +176,22 @@ def test_pilot_bounds_selects_the_pilot_among_other_dev_runs():
     df = pd.DataFrame(pilot + old + other_model)
     t = rq1.pilot_bounds(df, session=90, models=["m"], protocol_version="2.0.0-dev")
     assert list(t["model_id"]) == ["m"] and t.iloc[0]["pilot_p95_ms"] < 200
+
+
+def test_more_likely_secondary_measure():
+    a, b = np.array([90.0, 95, 105, 98]), np.array([92.0, 99, 97, 96])  # shares above 100: 0.25 and 0
+    ab = np.array([101.0, 99, 104, 110])  # 0.75
+    d, lo, hi = rq1.more_likely(a, b, ab, 100.0, resamples=500)
+    assert d == pytest.approx(0.5) and lo <= d <= hi
+    with pytest.raises(ValueError):
+        rq1.more_likely(np.array([]), b, ab, 100.0)
+
+
+def test_more_likely_columns_present_and_unknown_without_bound():
+    meds = {"steady": 60, "drift": 70, "heat": 75, "load": 65, "drift+heat": 130, "drift+load": 76, "heat+load": 81}
+    with_b = rq1.analyze_rq1(pd.DataFrame(_records(meds)), _proto(bound=100.0))
+    dh = with_b["rq1_interactions"].set_index("pair").loc["drift+heat"]
+    assert dh["more_likely_diff"] == pytest.approx(1.0) and dh["more_likely_ci_low"] == pytest.approx(1.0)
+    assert with_b["rq1_cells"].set_index("scenario").loc["drift+heat", "share_above_bound"] == 1.0
+    no_b = rq1.analyze_rq1(pd.DataFrame(_records(meds)), _proto())
+    assert no_b["rq1_interactions"]["more_likely_diff"].isna().all()

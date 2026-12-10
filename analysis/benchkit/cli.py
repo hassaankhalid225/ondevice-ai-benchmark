@@ -172,6 +172,22 @@ def cmd_rq1_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_rq2_analyze(args: argparse.Namespace) -> int:
+    from . import rq2
+
+    root = Path(args.root)
+    df = _load_phase2(root) if root.exists() else pd.DataFrame()
+    if df.empty:
+        print(f"No Phase 2 data under {root}. Collect P2-RQ2 evaluation runs first (EXP-003).")
+        return 0
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, frame in rq2.analyze_rq2(df).items():
+        frame.to_csv(out / f"{name}.csv", index=False)
+        print(f"Wrote {len(frame)} rows → {out / f'{name}.csv'}")
+    return 0
+
+
 def cmd_rq1_pilot_bounds(args: argparse.Namespace) -> int:
     """ADR-0019: requirement bound per device × model from the pilot session (a dev run, not analysed otherwise)."""
     from . import rq1
@@ -395,6 +411,12 @@ def build_parser() -> argparse.ArgumentParser:
     rq.add_argument("--bound", action="append", metavar="MODEL[@DEVICE]=MS",
                     help="exploratory p95 bound override (repeatable); default: requirement.p95_bound_ms")
     rq.set_defaults(func=cmd_rq1_analyze)
+
+    r2 = sub.add_parser("rq2-analyze",
+                        help="Phase 2 P2-RQ2: set-valued attribution accuracy and detection delay (ADR-0020)")
+    r2.add_argument("root", nargs="?", default=str(PHASE2_RAW_DIR / "exp003"))
+    r2.add_argument("--out-dir", default=str(PHASE2_PROCESSED_DIR))
+    r2.set_defaults(func=cmd_rq2_analyze)
 
     pb = sub.add_parser("rq1-pilot-bounds",
                         help="Phase 2 P2-RQ1: requirement bound per device x model from the pilot (ADR-0019 rule)")

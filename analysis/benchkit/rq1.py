@@ -14,6 +14,11 @@ Outputs, per device × model × configuration:
   of the four cells, which are independent), and the "relevant interaction" flag: the pair cell violates the
   bound while neither single-factor cell does. A stricter flag, ``singles_clear``, also requires the CI upper
   limit of both single cells to be at or below the bound (the single cells clearly meet it).
+  Secondary (ADR-0020, the second clause of the TAAS 2026 relevance definition, "or makes such crossing
+  substantially more likely"): ``more_likely_diff``, the share of pair-cell sessions whose p95 is above the bound
+  minus the larger single-cell share, with a bootstrap CI. It is reported, never used to label a pair relevant.
+  ``I`` near 0 means the effects combine multiplicatively (no super- or sub-additivity on the log scale); it does
+  not mean "no interaction": an additive combination can still cross the bound.
 * ``best_config``: per device × model × cell, the configuration with the lowest median, and whether it differs
   from the one in ``steady`` (H-P2.1a).
 
@@ -109,6 +114,7 @@ def cell_summary(sess: pd.DataFrame, bounds: Bounds | None = None, *, resamples:
             "p95_ci_low": lo, "p95_ci_high": hi, "bound_ms": bound,
             "violated": None if bound is None else bool(lo > bound),
             "clearly_meets": None if bound is None else bool(hi <= bound),
+            "share_above_bound": None if bound is None else float(np.mean(p95 > bound)),
         })
     return pd.DataFrame(rows)
 
@@ -129,6 +135,25 @@ def interaction_contrast(steady: np.ndarray, a: np.ndarray, b: np.ndarray, ab: n
     return point, lo, hi
 
 
+def more_likely(a_p95: np.ndarray, b_p95: np.ndarray, ab_p95: np.ndarray, bound: float, *,
+                resamples: int = 10_000, seed: int = 42) -> tuple[float, float, float]:
+    """Secondary relevance measure (ADR-0020): share of pair-cell sessions with p95 above ``bound`` minus the
+    larger of the two single-cell shares, with a percentile bootstrap 95 % CI (sessions resampled independently
+    in each cell). Positive: the pair makes crossing the bound more likely than either factor alone."""
+    for x in (a_p95, b_p95, ab_p95):
+        if x.size == 0:
+            raise ValueError("each cell needs >= 1 session")
+    point = float(np.mean(ab_p95 > bound) - max(np.mean(a_p95 > bound), np.mean(b_p95 > bound)))
+    rng = np.random.default_rng(seed)
+
+    def boot_share(x: np.ndarray) -> np.ndarray:
+        return np.mean(x[rng.integers(0, x.size, size=(resamples, x.size))] > bound, axis=1)
+
+    boot = boot_share(ab_p95) - np.maximum(boot_share(a_p95), boot_share(b_p95))
+    lo, hi = _ci(boot)
+    return point, lo, hi
+
+
 def interactions(sess: pd.DataFrame, summary: pd.DataFrame, *, resamples: int = 10_000,
                  seed: int = 42) -> pd.DataFrame:
     """One row per device × model × config × pair for which steady, both singles and the pair were measured."""
@@ -136,6 +161,7 @@ def interactions(sess: pd.DataFrame, summary: pd.DataFrame, *, resamples: int = 
     rows = []
     for key, g in sess.groupby(GROUP, sort=True):
         by_cell = {c: x["median_ms"].to_numpy(float) for c, x in g.groupby("scenario")}
+        p95_cell = {c: x["p95_ms"].to_numpy(float) for c, x in g.groupby("scenario")}
         for pair in PAIRS:
             a, b = pair.split("+")
             if not all(c in by_cell for c in ("steady", a, b, pair)):
@@ -144,6 +170,8 @@ def interactions(sess: pd.DataFrame, summary: pd.DataFrame, *, resamples: int = 
                                              resamples=resamples, seed=seed)
             sa, sb, sab = (viol[(*key, c)] for c in (a, b, pair))
             known = sab["violated"] is not None
+            ml = (more_likely(p95_cell[a], p95_cell[b], p95_cell[pair], float(sab["bound_ms"]),
+                              resamples=resamples, seed=seed) if known else (None, None, None))
             rows.append({
                 **dict(zip(GROUP, key)), "pair": pair, "I": i, "I_ci_low": lo, "I_ci_high": hi,
                 "I_ratio": float(np.exp(i)),
@@ -152,6 +180,7 @@ def interactions(sess: pd.DataFrame, summary: pd.DataFrame, *, resamples: int = 
                 "relevant_interaction": (bool(sab["violated"] and not sa["violated"] and not sb["violated"])
                                          if known else None),
                 "singles_clear": bool(sa["clearly_meets"] and sb["clearly_meets"]) if known else None,
+                "more_likely_diff": ml[0], "more_likely_ci_low": ml[1], "more_likely_ci_high": ml[2],
             })
     return pd.DataFrame(rows)
 
