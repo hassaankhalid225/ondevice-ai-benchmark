@@ -19,7 +19,7 @@ depending on the device. That study ended with a static decision matrix. A stati
 to the device it runs on, to thermal or background load, or to a runtime that differs from the
 declared one.
 
-% AI-draft
+% AI-draft (relevance sentence updated 2026-12-10 from the TAAS final version)
 This paper turns the benchmark into a self-adaptive approach~\cite{kephart2003vision,weyns2020introduction}.
 It makes two contributions to the self-adaptive systems view of mobile inference.
 First, \emph{whole-pipeline adaptation}: existing adaptive inference work selects models, processors or
@@ -29,7 +29,11 @@ pre-processing runs in Dart or natively.
 Second, \emph{dependency drift as runtime uncertainty}: the runtime a user's device executes can differ
 from what developers declared, so the app should observe what it actually runs and detect performance
 change online. We frame these sources and their interactions with the uncertainty-interaction
-vocabulary of C\'amara et al.~\cite{camara2026uncertainty,camara2026unison}. \todo{Refine after reading the full roadmap (embargoed).}
+vocabulary of C\'amara et al.~\cite{camara2026uncertainty,camara2026unison}:
+device, runtime build, thermal state and background load are separate sources whose effects meet at one
+shared variable, the latency of an inference, and an interaction among them is \emph{relevant} when the
+combination crosses the app's latency requirement, or makes crossing substantially more likely, while no
+proper subset of the sources would~\cite{camara2026uncertainty}.
 
 We answer three research questions, ordered as phenomenon, diagnosis and adaptation, which follow the
 Monitor, Analyze and Plan/Execute steps of MAPE-K (ADR-0018):
@@ -46,12 +50,17 @@ Each question uses the answer to the previous one: RQ1 shows whether interaction
 be recognised at runtime, and RQ3 whether recognising them pays off.
 
 Contributions: \todo{finalise after results}
+% AI-draft 2026-12-10: one item per RQ, then the loop and the artifact.
 \begin{itemize}
-  \item a MAPE-K loop for cross-platform apps whose adaptation space includes pipeline-level choices;
-  \item a runtime fingerprint and per-stage online drift detection for dependency-induced uncertainty,
-    with a method to inject drift reproducibly;
-  \item an evaluation on \todo{N} devices across tiers with energy measurement, against default,
-    best-static and oracle controllers;
+  \item an empirical study, on fixed configurations, of how dependency drift, thermal stress and background
+    load change inference latency alone and in pairs across devices, with an interaction contrast and a
+    requirement-relevance test (RQ1);
+  \item a runtime analysis step for dependency-induced and environmental uncertainty: a runtime fingerprint,
+    per-stage online change detection and an uncertainty envelope, whose deviations are attributed to a
+    \emph{set} of sources from observable surrogates, with reproducible injection of drift, heat and load (RQ2);
+  \item a MAPE-K loop for cross-platform apps whose adaptation space includes pipeline-level choices, evaluated
+    on \todo{N} devices across tiers with energy measurement against default, best-static, single-source and
+    oracle controllers (RQ3);
   \item an open artifact extending the Phase 1 benchmark suite.
 \end{itemize}
 

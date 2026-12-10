@@ -1,11 +1,11 @@
 \section{Approach}\label{sec:approach}
-% Derived from ADR-0012 (architecture) and ADR-0013 (drift detection). Keep consistent with them.
+% Derived from ADR-0012 (architecture), ADR-0013 (drift detection) and ADR-0020 (envelope, attribution). Keep consistent with them.
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[node distance=6mm and 10mm, box/.style={draw, rounded corners, minimum width=22mm, minimum height=8mm, align=center, font=\small}, >={Stealth}]
   \node[box] (m) {Monitor\\\scriptsize stage times, PSS, thermal};
-  \node[box, right=of m] (a) {Analyze\\\scriptsize fingerprint, Page-Hinkley};
+  \node[box, right=of m] (a) {Analyze\\\scriptsize fingerprint, change detection,\\\scriptsize envelope, attribution};
   \node[box, right=of a] (p) {Plan\\\scriptsize prior-seeded selector};
   \node[box, right=of p] (e) {Execute\\\scriptsize rebuild / switch path};
   \node[box, below=10mm of a, minimum width=60mm] (k) {Knowledge: benchmark priors, switch costs, runtime state};
@@ -49,8 +49,30 @@ it accumulates
 \end{equation}
 where $x_i$ is log latency, $\bar{x}_i$ its running mean, $\delta$ the tolerated change and $\lambda$ the
 threshold; the downward test is symmetric. Per-stage detection localises the change (kernel versus
-pre-processing). Alarms are labelled with a likely cause from covariates (thermal status, background load)
-but never suppressed. \todo{$\delta$, $\lambda$ and the grace period from the frozen protocol and their calibration.}
+pre-processing). \todo{$\delta$, $\lambda$ and the grace period from the frozen protocol and their calibration.}
+
+% AI-draft 2026-12-10 (ADR-0020)
+Page-Hinkley reacts to change during a run, but not to a state that was already present when the run started,
+such as a pre-heated phone or a drifted build that the fingerprint does not reveal. The analyze step therefore
+also keeps an \emph{uncertainty envelope}, in the sense of a bound on the error between the knowledge base and
+what is observed~\cite{camara2026uncertainty}. After every reset (start of a run, executed switch) the median of
+the first $W$ inferences is the per-stage reference, and its end-to-end value is checked once against the
+knowledge-base expectation for the configuration. Each later window of $W$ inferences whose median log stage time
+differs from the reference by more than a width $w$ violates the envelope; one violation is reported per episode.
+A violation, like an alarm, makes the planner re-explore.
+\todo{$W$ and $w$ from the frozen protocol and their calibration.}
+
+% AI-draft 2026-12-10 (ADR-0020)
+Every alarm or violation is then attributed to a \emph{set} of sources, so that a combination is one answer.
+Latency decides only that something happened; which source caused it is read from observable
+surrogates~\cite{camara2026uncertainty}: the runtime fingerprint and the observed thread count for dependency
+drift (U1); the thermal status, or the battery temperature below Android~10, for heat (U3); and the CPU use of
+other processes for load (U3), or, where Android does not expose it, the change of the app's own CPU/wall-time ratio
+at an unchanged thread count. A surrogate counts when it moved since the reference or, for heat, when it is at the
+pre-registered heat target. Without surrogate evidence, a violated envelope is attributed to knowledge-model error
+(U4) and anything else to monitoring noise (U5). The single-source controller has no fingerprint, envelope or
+attribution, so it sees only the latency effect of each source.
+\todo{Surrogate thresholds from the frozen protocol.}
 
 \subsection{Plan}
 % AI-draft

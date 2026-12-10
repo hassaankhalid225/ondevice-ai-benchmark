@@ -1,5 +1,5 @@
 \section{Evaluation design}\label{sec:evaluation}
-% Derived from benchmark-spec/protocol-adaptive.yaml (v2.0.0, draft) and ADR-0011..0014, ADR-0016, ADR-0018, ADR-0019.
+% Derived from benchmark-spec/protocol-adaptive.yaml (v2.0.0, draft) and ADR-0011..0014, ADR-0016, ADR-0018..0020.
 % Fill TBDs only after the protocol is frozen.
 
 \subsection{Devices and apps}
@@ -30,6 +30,11 @@ Calibration sessions are never reused as evaluation sessions.
 
 \subsection{Uncertainty factors and cells}
 % AI-draft
+% AI-draft 2026-12-10: link to the roadmap's workflow (T §3.1).
+In the terms of the roadmap's analysis workflow~\cite{camara2026uncertainty}, the sources are identified from
+Phase~1, the candidate tuples are restricted to pairs (a maximum interaction order of two, with the triple only if
+time allows), and every pair is quantified rather than filtered qualitatively; the bound minus the session p95
+plays the role of the signed distance to the requirement boundary.
 Three factors are switched on or off: \emph{drift} (U1: the interpreter's thread setting changes behind the
 app, from one thread or the plugin default to four, otherwise to one; it acts only on CPU configurations, so the
 GPU configurations are a negative control), \emph{heat} (U3: the device is pre-heated before the
@@ -52,7 +57,15 @@ headroom, so a fast device does not pass every cell by construction.
 % AI-draft
 End-to-end latency and its stages, PSS, energy per inference, detection delay (inferences and
 milliseconds), false alarms per 1{,}000 inferences, recovery time and loop overhead
-(definitions in the artifact's metrics document). Each device $\times$ model $\times$ controller $\times$
+(definitions in the artifact's metrics document).
+% AI-draft 2026-12-10 (ADR-0020)
+For RQ2, an alarm or envelope violation is correct when its attributed set, restricted to the injectable sources
+(drift, heat, load), equals the set of factors applied at or before that inference; knowledge-model error and
+noise never count as a source. We report the accuracy of the first event after the onset (a run without one is a
+miss) and of all events, per cell and macro-averaged over cells, together with misses and false alarms, because
+accuracy alone hides both. Heat is applied before the run, so its onset is inference~0 and it can only be
+recognised through the absolute heat target or the knowledge-base check; its delay is about one window by
+construction and is not compared with the delays of drift and load. Each device $\times$ model $\times$ controller $\times$
 cell has 8 sessions in shuffled, seeded order. Energy runs are separate, unplugged and long,
 with whole-device fuel-gauge sampling (current $\times$ voltage) and an idle baseline.
 \todo{Run length and energy duration from the frozen protocol.}
@@ -67,4 +80,11 @@ For RQ1, a cell violates the requirement when the bootstrap 95\% CI of its sessi
 a pair is a relevant interaction when it violates while neither single factor does, and its size is the
 interaction contrast $I = \log m(AB) - \log m(A) - \log m(B) + \log m(\emptyset)$ on medians, with a
 bootstrap CI.
-Hypotheses and thresholds were fixed before data collection. \todo{Cite the dated pre-registration (ADR).}
+% AI-draft 2026-12-10 (ADR-0020; T §2.1 second clause)
+The roadmap also calls an interaction relevant when the combination makes crossing the bound substantially more
+likely~\cite{camara2026uncertainty}. As a secondary measure we report, per pair, the share of sessions whose p95
+is above the bound minus the larger share of the two single-factor cells, with a bootstrap CI; it does not change
+the primary flag. $I$ near zero means that the two effects combine multiplicatively, with no super- or
+sub-additive part; it does not mean that the sources do not interact, since an additive combination can still
+cross the bound~\cite{camara2026uncertainty}.
+Hypotheses and thresholds were fixed before data collection. \todo{Cite the dated pre-registration (ADR-0019, ADR-0020 and the protocol freeze).}

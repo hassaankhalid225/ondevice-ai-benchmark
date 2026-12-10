@@ -20,9 +20,8 @@ Our earlier study connected the two for on-device inference \todo{cite Phase 1 p
 \todo{Gap: no work uses such measurements to drive runtime adaptation inside the cross-platform app.}
 
 \subsection{Uncertainty in self-adaptive systems}
-% AI-draft (updated 2026-12-02 from literature/notes/camara2026-uncertainty-interaction.md).
-% The TAAS roadmap full text is embargoed and unread: cite camara2026uncertainty only for what its abstract says;
-% details come from the UNISON report (camara2026unison) and MODELS 2022 (camara2022addressing), both read in full.
+% AI-draft (updated 2026-12-10 from the final TAAS version, read in full; see
+% literature/notes/camara2026-uncertainty-interaction.md for the section of each statement).
 Self-adaptive systems are commonly built around a MAPE-K feedback loop~\cite{kephart2003vision,weyns2020introduction}.
 Several taxonomies classify the uncertainty such systems face~\cite{esfahani2013uncertainty,mahdavihezavehi2017classification},
 % Characterisation of these two as taxonomies follows the UNISON report's reference list; read both before final.
@@ -31,18 +30,31 @@ combine and threaten requirements that no single source would~\cite{camara2022ad
 C\'amara et al.\ first framed this \emph{uncertainty interaction problem} with a MAPE-K example: sensing
 error and the coarse discretisation of a model together caused spurious and missed adaptations that
 neither caused alone~\cite{camara2022addressing}.
-A recent community roadmap gives the problem a shared vocabulary (uncertainty sources, propagation,
-confluence, interaction and relevance), a workflow to find the interactions that matter, and a
-lifecycle view of mitigation~\cite{camara2026uncertainty}.
-In the seminar that the roadmap reports on, an interaction is \emph{relevant} when the combined effect
-pushes the system across a requirement-related decision boundary that no subset of the sources would
-cross on its own~\cite{camara2026unison}. The same report proposes an \emph{uncertainty envelope}, the
-bounds within which the system's guarantees still hold, whose violation can trigger
-adaptation~\cite{camara2026unison}.
+A recent community roadmap, based on a Shonan seminar~\cite{camara2026unison}, gives the problem a
+shared vocabulary, an analysis workflow and a view of mitigation~\cite{camara2026uncertainty}.
+Uncertainties \emph{propagate} along paths; where paths meet at a shared variable (\emph{confluence}) they can
+\emph{interact}, and even additive composition counts as interaction when the combined effect differs
+operationally from each single one. An interaction is \emph{relevant} when the combination crosses a
+decision or requirement boundary that no proper subset of the sources would cross, or makes crossing
+substantially more likely~\cite{camara2026uncertainty}.
+The analysis workflow identifies the sources, forms candidate tuples of two or more sources (bounded by a
+maximum order or causal knowledge), filters them qualitatively and quantifies the rest with a signed distance
+to each requirement's satisfaction boundary~\cite{camara2026uncertainty}. An \emph{uncertainty envelope} is
+the admissible bound of uncertainty within which guarantees still hold; one of its dimensions is the
+acceptable deviation between model predictions and reality, and a violation can trigger adaptation before a
+requirement fails~\cite{camara2026uncertainty}. Where a source cannot be observed directly, an observable
+\emph{surrogate} stands in for it, at the price of uncertainty in the mapping from surrogate to
+source~\cite{camara2026uncertainty}. For mitigation, the roadmap distinguishes interaction categories
+(dominance, augmentation, conflict)~\cite{camara2022addressing}, asks that quantified interactions be recorded
+as \emph{interaction profiles}, notes that a feedback loop can itself add uncertainty, and lists shared
+benchmarks as an open challenge~\cite{camara2026uncertainty}.
 Li et al.\ review generative AI for self-adaptive systems~\cite{li2024generative}.
-\todo{Gap sentence, after the evaluation design is frozen: to our knowledge no study measures uncertainty
+% AI-draft 2026-12-10. Checked against the full roadmap: its running example is a healthcare robot and its
+% motivating domain GenAI-based systems; it does not discuss mobile inference or dependency resolution.
+The roadmap's worked example is a service robot and its motivating domain is GenAI-based systems.
+\todo{Gap sentence, after the literature search is complete: to our knowledge no study measures uncertainty
 interaction empirically in mobile on-device inference, and none treats dependency resolution as an
-uncertainty source. Check against the full roadmap once available.}
+uncertainty source.}
 
 \subsection{Software dependencies and drift}
 % AI-draft

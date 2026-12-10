@@ -1,10 +1,18 @@
 \section{Discussion}\label{sec:discussion}
 
 \subsection{Uncertainty sources and their interactions}
-% AI-draft: framing only; content depends on the roadmap and on results.
-\todo{Map dependency drift, device heterogeneity, thermal state, background load and input modality onto
-the roadmap's vocabulary (sources, propagation, confluence, interaction, relevance)~\cite{camara2026uncertainty}.
-Use observed cases, e.g. whether background load or heat produced alarms that looked like drift.}
+% AI-draft 2026-12-10: framing only; content depends on results.
+In the roadmap's vocabulary~\cite{camara2026uncertainty}, dependency drift, thermal state and background load
+propagate along separate paths (the interpreter's threads, the CPU frequency, the scheduler) and meet at one
+confluence variable, the latency of an inference, and through it at the planner's choice of configuration.
+\todo{After results: for each relevant pair, an interaction profile in the roadmap's sense (sources, affected
+stage, confluence point, category where known, affected requirement, magnitude with CI, device context,
+evidence)~\cite{camara2026uncertainty}; whether heat or load produced alarms that a latency-only loop took for
+drift; whether the interaction-aware loop added uncertainty of its own (switch cost, exploration), which the
+roadmap warns feedback loops can do.}
+\todo{Position the suite against the roadmap's call for shared benchmarks (CH-T2): system description,
+requirements, injected ground truth, data and reproduction instructions are all in the artifact; say what is
+missing (one runtime, Android only).}
 
 \subsection{Implications for developers and plugin maintainers}
 \todo{After results.}

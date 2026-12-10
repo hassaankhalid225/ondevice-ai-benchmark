@@ -6,6 +6,12 @@ Energy comes from the battery fuel gauge for the whole device, not from an exter
 resolution and update interval vary by vendor, so only within-device comparisons between controllers are
 interpreted. The effective thread count is estimated from the process thread count. Injected drift
 (a changed thread setting, a different runtime build) may not represent all drift that occurs in the field.
+% AI-draft 2026-12-10 (ADR-0020)
+Attribution is only as good as its surrogates, and the mapping from a surrogate to its source is itself
+uncertain~\cite{camara2026uncertainty}: below Android~10 the thermal surrogate is the battery temperature,
+an indirect measure of the processor's temperature, and where other processes' CPU use is not readable the load surrogate is the app's own
+CPU/wall-time ratio. Attribution accuracy is therefore reported per device. Heat is applied before the run, so
+RQ2 measures its recognition, not its onset detection.
 
 \paragraph{Internal validity}
 Detector and planner parameters tuned on the same devices could be optimistic; calibration and evaluation

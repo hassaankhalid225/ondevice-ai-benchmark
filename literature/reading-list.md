@@ -58,7 +58,7 @@ Relevance notes come from title and venue; confirm against the abstract before c
 ### Must read (recommended by the co-author)
 | Key | Paper (short) | Theme | Rel. | Status |
 |---|---|---|---|---|
-| camara2026uncertainty | Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap (ACM TAAS, in press 2026) | uncertainty interaction, SAS | ★★★ | **abstract only** (full text embargoed on White Rose; ask the co-author for the accepted manuscript). Its open sources were read in full 2026-12-02: see `notes/camara2026-uncertainty-interaction.md` |
+| camara2026uncertainty | Uncertainty Interaction in Software-Intensive Systems: A Community Roadmap (ACM TAAS, in press 2026) | uncertainty interaction, SAS | ★★★ | read (full accepted manuscript, sent by the co-author 2026-12-09; read 2026-12-10; not stored in the repo, not for redistribution). Note: `notes/camara2026-uncertainty-interaction.md` §0. Author to re-read. |
 | li2024generative | Generative AI for Self-Adaptive Systems: State of the Art and Research Roadmap (ACM TAAS 19(3), 2024) | SAS roadmap | ★★ | **to-read** (open on arXiv: 2512.04680) |
 | camara2022addressing | Addressing the Uncertainty Interaction Problem (MODELS 2022), open-access precursor of the roadmap | uncertainty interaction | ★★★ | read (full accepted version, 2026-12-02; author to re-read; note in `notes/camara2022addressing.md`) |
 | camara2026unison | UNISON: Uncertainty Interaction in Software-intensive Systems (NII Shonan Meeting Report No. 232, 2026), the seminar the roadmap reports on | uncertainty interaction | ★★★ | read (full text, 2026-12-02; note in `notes/camara2026-uncertainty-interaction.md`) |

@@ -1,36 +1,81 @@
 # Uncertainty interaction: notes on the TAAS roadmap and its two open sources
 
 - **Main paper:** `camara2026uncertainty`. J. Cámara, R. Mirandola, K. Tei, … J. Li, et al., "Uncertainty
-  Interaction in Software-Intensive Systems: A Community Roadmap", ACM TAAS, in press (online 2026-09-09),
-  DOI 10.1145/3846384 (verified on Crossref, 25 authors).
+  Interaction in Software-Intensive Systems: A Community Roadmap", ACM TAAS, DOI 10.1145/3846384 (verified on
+  Crossref, 25 authors).
 - **Open sources used:** `camara2026unison` (NII Shonan Meeting Report No. 232) and `camara2022addressing`
   (MODELS 2022, accepted version).
-- **Written:** 2026-12-02. **Relevance:** ★★★ (frames the uncertainty model of Phase 2).
+- **Written:** 2026-12-02 (abstract + open sources). **Updated:** 2026-12-10, after reading the full TAAS text
+  (§0 below). **Relevance:** ★★★ (frames the uncertainty model of Phase 2).
 
-## 1. What I read
+## 0. The TAAS text, read in full (2026-12-10)
 
-> **The full text of the TAAS roadmap was NOT available.** The White Rose record (eprint 247406) lists it as
-> "restricted" and "under temporary embargo". No PDF of it is in `literature/`. Only its **abstract** was read.
-> No mirror or other route around the embargo was used.
+**Access.** Prof. Jialong Li (Waseda; one of the 25 authors) sent the accepted manuscript by email on
+2026-12-09 (32 pages, ACM TAAS format). It is **not** in the repository and must not be committed or shared: it
+is an accepted manuscript sent for reading, not ours to redistribute. Cite the DOI.
 
-| Source | What was read | Access |
-|---|---|---|
-| TAAS roadmap, `camara2026uncertainty` | Abstract only (White Rose record 247406, `eprints.abstract`), plus Crossref metadata | Embargoed |
-| UNISON seminar report, `camara2026unison` (https://shonan.nii.ac.jp/docs/No232.pdf) | Full text, 25 pages | Open |
-| MODELS 2022, `camara2022addressing` (https://eprints.whiterose.ac.uk/189617/, accepted version, CC BY) | Full text, 7 pages | Open |
+**Tags.** **[T §N]** = TAAS section N (or Table N). Sections 2–8 below were written from the seminar report
+([SR]) and MODELS 2022 ([M22]) before the TAAS text was available; where TAAS changes them, this section wins.
 
-**Source tags in these notes:**
+### 0.1 What TAAS says that we use
 
-| Tag | Source |
-|---|---|
-| **[TAAS-abs]** | the TAAS abstract |
-| **[SR p.N]** | the seminar report, page N of the PDF |
-| **[M22 §N]** | the MODELS 2022 paper, section N |
+| Concept | What TAAS says (my words) | Where | Where it is in our work |
+|---|---|---|---|
+| Sources vs uncertainties | Sources are where uncertainty arises; uncertainties are the epistemic/aleatory limits at that place. | T §2 | U1–U5 table (ADR-0018) |
+| Propagation, confluence, interaction | Propagation (also across formalisms) is a precondition, not interaction. Confluence = paths meet at a shared variable. **Even additive composition can be interaction** when the combined effect differs operationally. | T §2.1, Table 2 | RQ1: latency of one inference is the confluence variable. Paper wording: I ≈ 0 means no super-/sub-additivity, never "no interaction" (ADR-0020). |
+| Relevant interaction | Crosses a decision or requirement boundary that no proper subset crosses, **or makes such crossing substantially more likely**. | T §2.1, Table 2 | RQ1 primary flag (bootstrap CI vs bound) + secondary `more_likely_diff` (ADR-0020) |
+| Uncertainty envelope | Admissible bounds of uncertainty within which guarantees stay valid; dimensions (preliminary): belief confidence, **model error bounds**, prediction error tolerance, goal satisfaction probability, interaction consistency. Leaving it does not mean failure; it can trigger adaptation. Acceptability and safety envelopes are distinct (state space vs uncertainty about knowledge). | T §2.2, Table 3 | RQ2 per-stage envelope = model error bound between expected and observed stage times; violation re-explores (ADR-0020) |
+| Composition | Interactions may be more than additive (augmentation, conflict); the inverse problem (system bound → per-source tolerances) is open. | T §2.3 | Not claimed |
+| Surrogates | Hidden quantities are estimated from observable proxies; the mapping adds "meta-uncertainty" that belongs in the envelope. | T §2.5 | RQ2 attribution uses surrogates only: fingerprint (U1), thermal status / battery temperature (U3_thermal), other-process CPU or own CPU/wall ratio (U3_load). The Android 9 load proxy is the weakest mapping. |
+| Analysis workflow | (1) identify sources and the assumptions/specification they affect; (2) candidate tuples of ≥ 2 sources, restricted by causal knowledge or a **maximum interaction order**; (3) optional qualitative filter (e.g. risk-impact matrix); (4) quantify with σρ(Δ), a signed distance to the satisfaction boundary (STL robustness convention); interactions can matter even inside the satisfied region (sensitivity, covariance); (5) output the quantified relevant interactions. | T §3.1, Fig. 2 | RQ1 = steps 2 and 4 with maximum order 2 (pairs; the triple only if time allows). bound − p95 is a σρ. |
+| Analysis challenges | CH-A2 explosion of the space; CH-A4 degree of satisfaction; **CH-A5 meaningful interaction metrics**. | T §3.2 | We offer one metric (log-scale interaction contrast) for one domain; not a general answer. |
+| Interaction categories | Dominance, augmentation, conflict (from [M22]); the category affects which mitigation works. | T §4.1 | Discussion only, with "in the sense of" |
+| Feedback loops as mitigation | MAPE-K loops operationalise mitigation; **the managing system can itself add uncertainty**; more monitoring costs resources. | T §4.4, CH-M3 | RQ3 overhead and switch cost; U4/U5 labels |
+| Envelope-violation response | Detect, analyse cause and severity, choose a response (sense more, move to a robust operating point, alert, degrade). No guidelines. | T §2.6 CH-U5 | One response type only: re-explore and switch configuration |
+| Interaction profile | Output of analysis, input to mitigation: sources, affected elements, locations and propagation, confluence points, category, affected requirements, magnitude/likelihood/confidence, lifecycle stage, evidence. | T §6.1, §6.8 action 3 | RQ1 tables can be reported as one profile per device × model × pair (Discussion) |
+| Benchmarks | **CH-T2**: no shared benchmarks. A benchmark case should hold a system description, assumptions and requirements, source models, known interactions, scenarios and data, ground truth where feasible, reference metrics and reproducibility instructions. Evaluation should cover more than detection accuracy (false-negative risk, robustness to model error, residual risk, effort). | T §5, §6.5.2 | Our open suite with injected ground truth fits this list; RQ2 reports misses and false alarms, not only accuracy |
+| Progress criteria | "Analytical validity": do methods distinguish interaction effects from strong individual effects; detection accuracy where ground truth exists. | T §6.7, Table 10 | RQ1 contrast vs single effects; RQ2 accuracy against injected factors |
 
-The TAAS abstract says the roadmap "reports the outcomes of" the seminar [TAAS-abs]. That is why most points
-below come from the seminar report. **A point tagged [SR] is not a claim about what the TAAS paper says.** The
-TAAS text may refine, rename or drop it. Re-check every [SR] point when the TAAS PDF arrives, and update this
-note.
+### 0.2 Challenge IDs changed between the seminar report and TAAS
+
+TAAS renumbers the challenges. **Use the TAAS IDs in the paper.** Understanding: CH-U1 cross-formalism translation,
+CH-U2 composition and decomposition, CH-U3 measurable vs non-measurable, CH-U4 normative requirements,
+**CH-U5 envelope-violation response**, CH-U6 community building. Analysis: CH-A1 … CH-A7 (same topics as SR).
+Mitigation: CH-M1 characterisation, CH-M2 selection guidance, **CH-M3 trade-off evaluation**, CH-M4 GenAI
+architecture, CH-M5 dynamic context. Tooling: CH-T1 tooling, **CH-T2 shared benchmarks**, CH-T3 collaboration.
+The tables in §4 and §7 below use the **seminar-report** numbering (e.g. SR CH-U6 = TAAS CH-U5, SR CH-U8 ≈ TAAS
+CH-U6 + CH-T2, SR CH-M4 = TAAS CH-M3).
+
+### 0.3 What we can and cannot claim (TAAS numbering; replaces §7 below)
+
+- **Can claim, partly, in one domain:** CH-T2 (a reproducible empirical case with injected ground truth and open
+  data); CH-A2 (a justified small design: pairs only); CH-U5 (one response type: adaptation to another
+  configuration, evaluated); CH-M3 (latency, memory and energy cost of each tactic measured, including the loop's
+  own overhead); CH-A5 (one interaction metric for this domain, not a general one).
+- **Cannot claim:** CH-U1, CH-U2 (inverse budgeting), CH-U3, CH-U4, CH-T1 general tooling, CH-A1 completeness of
+  sources, CH-A3 general filtering criteria, CH-M1/M4/M5, any roadmap phase beyond naming it.
+
+### 0.4 What TAAS does not cover (checked 2026-12-10)
+
+The worked example is a healthcare service robot; the motivating domain for mitigation is GenAI-based systems.
+The text does not discuss mobile or on-device inference, cross-platform apps, or dependency resolution as an
+uncertainty source. This supports, but does not by itself establish, the gap sentence in the paper; the
+literature search must still confirm it.
+
+### 0.5 Sentences for the paper (own words; replace §8 below)
+
+1. *(Background)* An interaction is relevant when the combination crosses a requirement boundary that no proper
+   subset of the sources crosses, or makes crossing substantially more likely \cite{camara2026uncertainty}.
+2. *(Background)* Even additive composition can be an interaction when the combined effect differs operationally
+   from each single effect \cite{camara2026uncertainty}.
+3. *(Approach)* The envelope bounds the deviation between the knowledge base's expected stage times and the
+   observed ones, one of the envelope dimensions in \cite{camara2026uncertainty}.
+4. *(Approach)* Each source is attributed from an observable surrogate rather than from latency itself, following
+   the surrogate view of \cite{camara2026uncertainty}; the surrogate mapping adds its own uncertainty.
+5. *(Evaluation)* We restrict candidate tuples to pairs, the maximum-order restriction the workflow allows
+   \cite{camara2026uncertainty}.
+6. *(Discussion)* The roadmap lists shared benchmarks as an open challenge (CH-T2) \cite{camara2026uncertainty};
+   our suite with injected ground truth is one case for mobile inference.
 
 ## 2. Summary in plain English (about 300 words)
 
@@ -149,7 +194,7 @@ a workflow and an agenda. Empirical case studies that make interactions measurab
 **TAAS roadmap stages [TAAS-abs only].** Conceptual consolidation → reusable methods → engineering integration
 → validation → tooling → community adoption. What each stage contains: **not read (embargoed).**
 
-## 5. How it helps our project
+## 5. How it helps our project (status of 2026-12-02; current status in §0.1)
 
 Status key:
 
@@ -213,7 +258,7 @@ with the concept that motivates it:
 | Factorial scenarios | "expand to tuples" step; tuple explosion, so keep levels small | SR p.14; CH-A2 |
 | New schema fields: `uncertainty_attribution`, `envelope_violation`, `requirement_bound_ms`, `requirement_violated`, `scenario_factors` | make sources, envelope and decision boundary traceable per record | SR p.12, p.14–15 |
 
-## 7. Which open challenges we can honestly claim to address
+## 7. Which open challenges we can honestly claim to address (seminar-report numbering; superseded by §0.3)
 
 **Can claim, partly and in one domain only:**
 
@@ -237,10 +282,11 @@ with the concept that motivates it:
 
 Also, our "dominance" example is an analogy (see §5). Say "in the sense of" or rephrase.
 
-## 8. Sentences for `paper-phase2/` (own words, check before use)
+## 8. Sentences for `paper-phase2/` (2026-12-02; superseded by §0.5)
 
-Cite only `camara2026uncertainty` for what its abstract says. Cite the report (`camara2026unison`) or MODELS
-(`camara2022addressing`) for the details.
+Written when only the TAAS abstract was available. Since 2026-12-10, cite `camara2026uncertainty` for the
+details it contains (§0); keep `camara2026unison` for the seminar itself and `camara2022addressing` for the
+categories and the Znn.com example.
 
 1. *(Related Work)* Research on uncertainty in self-adaptive systems has mostly handled each source of
    uncertainty on its own, even though sources that meet at the same decision can combine and threaten
