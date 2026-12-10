@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'analyze.dart';
 import 'mape_k.dart';
 import 'selector.dart';
 
@@ -33,6 +34,13 @@ const Map<String, num> devDefaults = {
   'accuracy_guard_min_agreement_pct': 90,
   'stress_threads': 2,
   'measure_iterations': 100,
+  // P2-RQ2 analyze step (ADR-0020)
+  'window_iterations': 20,
+  'width_log_ratio': 0.2,
+  'temp_change_c': 2,
+  'bg_cpu_change_pct': 25,
+  'cpu_wall_change_pct': 25,
+  'noise_floor_ms': 0.1,
 };
 
 List<String> unresolvedParameters(Object? node, [String prefix = '']) {
@@ -112,6 +120,9 @@ class AdaptiveParams {
   /// `benchkit export-protocol` from models/manifest-phase2.yaml): {model_id: {precision: {file, sha256}}}.
   final Map<String, dynamic> modelFiles;
 
+  /// P2-RQ2 analyze step: envelope and attribution rules (protocol `analyze`, ADR-0020).
+  final AnalyzeParams analyze;
+
   const AdaptiveParams({
     required this.protocolVersion,
     required this.dev,
@@ -137,6 +148,13 @@ class AdaptiveParams {
     this.idleBaselineSeconds = 600,
     required this.campaign,
     this.modelFiles = const {},
+    this.analyze = const AnalyzeParams(
+      windowIterations: 20,
+      widthLogRatio: 0.2,
+      tempChangeC: 2,
+      bgCpuChangePct: 25,
+      cpuWallChangePct: 25,
+    ),
   });
 
   /// Requirement bound for [modelId] on [deviceId] in ms (device-specific first, then model-wide), or null
@@ -193,6 +211,9 @@ class AdaptiveParams {
     final bounds = (proto['requirement'] as Map?)?['p95_bound_ms'];
     final monitor = proto['monitor'] as Map<String, dynamic>?;
     final energy = proto['energy'] as Map<String, dynamic>?;
+    final analyze = proto['analyze'] as Map<String, dynamic>?;
+    final envelope = analyze?['envelope'] as Map<String, dynamic>?;
+    final rules = analyze?['attribution_rules'] as Map<String, dynamic>?;
     final iterations = p(evaluation, 'iterations_per_run').toInt();
 
     return AdaptiveParams(
@@ -233,6 +254,16 @@ class AdaptiveParams {
       idleBaselineSeconds: (energy?['idle_baseline_seconds'] as num?)?.toInt() ?? 600,
       campaign: campaign,
       modelFiles: (proto['model_files'] as Map?)?.cast<String, dynamic>() ?? const {},
+      analyze: AnalyzeParams(
+        windowIterations: p(envelope, 'window_iterations').toInt(),
+        widthLogRatio: p(envelope, 'width_log_ratio').toDouble(),
+        noiseFloorMs: p(envelope, 'noise_floor_ms').toDouble(),
+        tempChangeC: p(rules, 'temp_change_c').toDouble(),
+        bgCpuChangePct: p(rules, 'bg_cpu_change_pct').toDouble(),
+        cpuWallChangePct: p(rules, 'cpu_wall_change_pct').toDouble(),
+        heatTargetStatus: heat?['target_thermal_status'] as String? ?? 'moderate',
+        heatTargetBatteryC: (heat?['target_battery_temp_c'] as num?)?.toDouble(),
+      ),
     );
   }
 

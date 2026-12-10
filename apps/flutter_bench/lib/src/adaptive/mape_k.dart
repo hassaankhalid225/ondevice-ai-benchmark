@@ -4,6 +4,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'analyze.dart';
 import 'config_space.dart';
 import 'page_hinkley.dart';
 import 'selector.dart';
@@ -45,16 +46,24 @@ class DriftEvent {
   final double statistic;
   final double threshold;
 
-  /// `thermal`, `background_load` or `unknown` (reported, never used to suppress alarms).
-  final String attribution;
+  /// Schema 1.2 label `thermal`, `background_load` or `unknown`; null when the controller has no attribution
+  /// (single_source). Reported, never used to suppress alarms.
+  final String? attribution;
 
-  const DriftEvent(this.iteration, this.stage, this.statistic, this.threshold, this.attribution);
+  /// Schema 1.3 `uncertainty_attribution`: the set of sources (ADR-0020); null without attribution.
+  final List<String>? sources;
+
+  const DriftEvent(this.iteration, this.stage, this.statistic, this.threshold, this.attribution, [this.sources]);
 }
 
 class StepOutcome {
   final Decision? decision;
   final DriftEvent? drift;
-  const StepOutcome({this.decision, this.drift});
+
+  /// Envelope violation at this step and its attributed sources (interaction-aware analysis only).
+  final EnvelopeViolation? envelope;
+  final List<String>? envelopeSources;
+  const StepOutcome({this.decision, this.drift, this.envelope, this.envelopeSources});
 }
 
 class DetectorParams {
@@ -63,7 +72,8 @@ class DetectorParams {
   final int minSamples;
   final int graceIterations;
 
-  /// Background CPU rise (percentage points) that counts as "load changed" for attribution.
+  /// Background CPU change (percentage points) that counts as "load changed" for attribution when no
+  /// [AnalyzeParams] are given (1.x default).
   final double bgCpuRisePct;
 
   const DetectorParams({
@@ -75,10 +85,6 @@ class DetectorParams {
   });
 }
 
-const Map<String, int> _thermalRank = {
-  'none': 0, 'light': 1, 'moderate': 2, 'severe': 3, 'critical': 4, 'emergency': 5, 'shutdown': 6,
-};
-
 class MapeKLoop {
   final Selector selector;
   final DetectorParams detectorParams;
@@ -87,14 +93,27 @@ class MapeKLoop {
   /// (so overhead differs only by the planner) but no plan is made.
   final bool planning;
 
+  /// false for `single_source` (ADR-0018 item 6): it reacts to latency only, with no fingerprint check,
+  /// no envelope and no attribution.
+  final bool attribution;
+
   final Map<String, PageHinkley> _detectors = {};
   int _grace = 0;
-  int? _thermalAtReset;
-  double? _bgCpuAtReset;
-  int? _lastThermal;
-  double? _lastBgCpu;
+  final StageEnvelope? _envelope;
+  final Attributor? _attributor;
 
-  MapeKLoop({required this.selector, required this.detectorParams, this.planning = true}) {
+  /// Observed threads of the first build per configuration id (U1 surrogate for the plugin default).
+  final Map<String, int> _threadsSeen = {};
+  bool _threadCountExact = false;
+
+  MapeKLoop({
+    required this.selector,
+    required this.detectorParams,
+    this.planning = true,
+    this.attribution = true,
+    AnalyzeParams? analyzeParams,
+  })  : _envelope = attribution ? StageEnvelope(analyzeParams ?? _defaultAnalyze(detectorParams)) : null,
+        _attributor = attribution ? Attributor(analyzeParams ?? _defaultAnalyze(detectorParams)) : null {
     for (final s in detectorStages) {
       _detectors[s] = PageHinkley(
         delta: detectorParams.delta,
@@ -105,17 +124,60 @@ class MapeKLoop {
     _grace = detectorParams.graceIterations;
   }
 
+  static AnalyzeParams _defaultAnalyze(DetectorParams d) => AnalyzeParams(
+        windowIterations: 20,
+        widthLogRatio: 0.2,
+        tempChangeC: 2,
+        bgCpuChangePct: d.bgCpuRisePct,
+        cpuWallChangePct: 25,
+      );
+
   AdaptiveConfig get current => selector.current;
 
-  /// One loop step after inference [iteration] of the current configuration.
-  StepOutcome step(int iteration, StageSample s, {double? pssMb, String? thermalStatus, double? bgCpuPct}) {
-    // Monitor
-    if (thermalStatus != null) _lastThermal = _thermalRank[thermalStatus];
-    if (bgCpuPct != null) _lastBgCpu = bgCpuPct;
-    _thermalAtReset ??= _lastThermal;
-    _bgCpuAtReset ??= _lastBgCpu;
+  /// Start-up fingerprint mismatch (U1 for the whole run; ADR-0013). Ignored without attribution.
+  void markFingerprintMismatch() => _attributor?.fingerprintMismatch = true;
 
-    // Analyze
+  /// Sources the analyze step would give right now for an envelope violation (start-up events, tests).
+  List<String>? sourcesNow({bool envelopeViolated = true}) => _attributor?.attribute(envelopeViolated: envelopeViolated);
+
+  /// One loop step after inference [iteration] of the current configuration.
+  StepOutcome step(
+    int iteration,
+    StageSample s, {
+    double? pssMb,
+    String? thermalStatus,
+    double? bgCpuPct,
+    double? batteryTempC,
+    double? cpuWallRatio,
+    int? threadsObserved,
+    double? kbExpectedMs,
+  }) {
+    // Monitor
+    final att = _attributor;
+    if (att != null) {
+      att.observe(Surrogates(
+        thermalStatus: thermalStatus,
+        batteryTempC: batteryTempC,
+        bgCpuPct: bgCpuPct,
+        cpuWallRatio: cpuWallRatio,
+        threadsObserved: threadsObserved,
+      ));
+      if (threadsObserved != null) {
+        final c = selector.current;
+        if (c.delegate == 'cpu') {
+          // U1 surrogate: the thread count changed for the same configuration, or it differs from the configured
+          // count on a device where the count has matched a configured value before (the method is exact there).
+          final seen = _threadsSeen.putIfAbsent(c.id, () => threadsObserved);
+          if (c.threads > 0 && threadsObserved == c.threads && seen == c.threads) _threadCountExact = true;
+          att.threadsMismatch =
+              threadsObserved != seen || (_threadCountExact && c.threads > 0 && threadsObserved != c.threads);
+        } else {
+          att.threadsMismatch = false;
+        }
+      }
+    }
+
+    // Analyze: (1) fingerprint evidence is in the attributor; (2) Page-Hinkley per stage; (3) envelope
     DriftEvent? drift;
     if (_grace > 0) {
       _grace--;
@@ -124,12 +186,22 @@ class MapeKLoop {
         final v = s.stage(stage);
         final alarm = _detectors[stage]!.add(math.log(math.max(v, 1e-3)));
         if (alarm != null) {
-          drift = DriftEvent(iteration, stage, alarm.statistic, detectorParams.lambda, _attribute());
+          final set = att?.attribute(envelopeViolated: _envelope?.violated ?? false);
+          drift = DriftEvent(iteration, stage, alarm.statistic, detectorParams.lambda,
+              set == null ? null : Attributor.legacyLabel(set), set);
           break;
         }
       }
     }
-    if (drift != null) {
+    EnvelopeViolation? env;
+    List<String>? envSources;
+    final e = _envelope;
+    if (e != null) {
+      env = e.add(iteration, {for (final st in detectorStages) st: s.stage(st)},
+          kbExpectedMs: kbExpectedMs, refJustSet: att?.setReference);
+      if (env != null) envSources = att!.attribute(envelopeViolated: true);
+    }
+    if (drift != null || env != null) {
       _resetDetectors();
       if (planning) selector.onDrift();
     }
@@ -138,7 +210,7 @@ class MapeKLoop {
     selector.observe(s.endToEndMs, pssMb: pssMb);
     final decision = planning ? selector.decide() : null;
     if (decision != null) _resetDetectors();
-    return StepOutcome(decision: decision, drift: drift);
+    return StepOutcome(decision: decision, drift: drift, envelope: env, envelopeSources: envSources);
   }
 
   /// Start-up analysis: compare the runtime fingerprint with the knowledge base (ADR-0013).
@@ -152,15 +224,10 @@ class MapeKLoop {
       (expectedLitertVersion != null && observedLitertVersion != null && expectedLitertVersion != observedLitertVersion) ||
       (expectedLibSha256 != null && observedLibSha256 != null && expectedLibSha256 != observedLibSha256);
 
-  /// Called after an executed switch (also for externally forced ones).
-  void onSwitchExecuted() => _resetDetectors();
-
-  String _attribute() {
-    final t0 = _thermalAtReset, t1 = _lastThermal;
-    if (t0 != null && t1 != null && t1 > t0) return 'thermal';
-    final b0 = _bgCpuAtReset, b1 = _lastBgCpu;
-    if (b0 != null && b1 != null && b1 - b0 >= detectorParams.bgCpuRisePct) return 'background_load';
-    return 'unknown';
+  /// Called after an executed switch (also for externally forced ones): new configuration, new envelope reference.
+  void onSwitchExecuted() {
+    _resetDetectors();
+    _envelope?.reset();
   }
 
   void _resetDetectors() {
@@ -168,7 +235,5 @@ class MapeKLoop {
       d.reset();
     }
     _grace = detectorParams.graceIterations;
-    _thermalAtReset = _lastThermal;
-    _bgCpuAtReset = _lastBgCpu;
   }
 }

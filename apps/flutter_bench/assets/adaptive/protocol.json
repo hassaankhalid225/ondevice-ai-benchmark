@@ -302,7 +302,21 @@
   ],
   "envelope": {
    "window_iterations": null,
-   "width_log_ratio": null
+   "width_log_ratio": null,
+   "noise_floor_ms": 0.1,
+   "reference": "median of the first W samples after each reset (start, executed switch); the end_to_end reference is also checked against kb_expected_ms of the configuration (kb_check)",
+   "episodes": "one violation per episode (largest |residual| stage); re-armed after a window back inside",
+   "on_violation": "interaction_aware re-explores like after a drift alarm (planner discount); Page-Hinkley detectors reset"
+  },
+  "attribution_rules": {
+   "U1": "start-up fingerprint mismatch (whole run), or threads_observed of the current CPU build changed for the same config_id, or differs from the configured count on a device where the count has matched a configured value",
+   "U3_thermal": "thermal_status >= factors.heat.target_thermal_status or changed since the reference (API >= 29); battery_temp_c >= factors.heat.target_battery_temp_c or changed by >= temp_change_c (API < 29)",
+   "U3_load": "bg_cpu_pct changed by >= bg_cpu_change_pct since the reference; where bg_cpu_pct is unreadable (Android 9): own cpu/wall ratio changed by >= cpu_wall_change_pct at unchanged threads_observed",
+   "fallback": "no surrogate evidence: U4 when the envelope is violated, else U5",
+   "reference": "surrogate values when the envelope reference was last set (first observed values before that)",
+   "temp_change_c": null,
+   "bg_cpu_change_pct": null,
+   "cpu_wall_change_pct": null
   },
   "attribution_labels": [
    "U1",
@@ -316,7 +330,8 @@
    "U3_thermal": "thermal_status (API >= 29) or battery_temp_c (API < 29)",
    "U3_load": "bg_cpu_pct where /proc/stat is readable, else process cpu/wall ratio (Android 9 limitation, ADR-0018)"
   },
-  "accuracy_metric": "set-valued match of attributed sources vs injected factor set, macro-averaged over cells",
+  "accuracy_metric": "per analysis event (drift alarm or envelope violation) at or after the onset: the attributed set restricted to {U1, U3_thermal, U3_load} equals the injected factor set (drift -> U1, heat -> U3_thermal, load -> U3_load); in steady the restriction must be empty; first-event and all-event accuracy, macro-averaged over cells (ADR-0020)",
+  "detection_delay": "iterations (and ms) from the onset to the first analysis event at or after it; heat is preheated before the run, so its onset is iteration 0 (ADR-0020)",
   "min_attribution_accuracy_pct": null,
   "max_detection_delay_iterations": null
  },
@@ -366,6 +381,8 @@
   "rq1": {
    "interaction_contrast": "I = log m(AB) - log m(A) - log m(B) + log m(steady), m = median of session medians of end_to_end_ms; bootstrap CI over sessions",
    "relevant_interaction": "pair cell violates the requirement while neither single-factor cell does (violation: bootstrap CI lower limit of session p95 above the bound)",
+   "more_likely": "secondary (ADR-0020; TAAS 2026 sec. 2.1 'or makes such crossing substantially more likely'): share of sessions whose p95 is above the bound, pair vs the larger single-factor share; reported with a bootstrap CI of the difference, not used to label a pair relevant",
+   "no_super_additivity_wording": "I near 0 means no super- or sub-additive effect on the log scale, not 'no interaction' (an additive combination can still cross the bound)",
    "best_config_change": "best (lowest median) config in a cell differs from the one in steady"
   }
  },

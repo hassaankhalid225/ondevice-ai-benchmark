@@ -200,7 +200,11 @@ class AdaptiveRunner {
       selector: selector,
       detectorParams: params.detector,
       planning: const {'adaptive', 'interaction_aware', 'single_source'}.contains(spec.controller),
+      // single_source reacts to latency only: no fingerprint check, no envelope, no attribution (ADR-0018 item 6)
+      attribution: spec.controller != 'single_source',
+      analyzeParams: params.analyze,
     );
+    List<String>? lastSources; // latest attribution, carried into a drift-triggered adaptation_event
 
     // ---------------------------------------------------------------- scenario setup
     String? preheatDetail;
@@ -240,7 +244,16 @@ class AdaptiveRunner {
         observedLitertVersion: libFp.litertVersion,
         expectedLibSha256: kb.expectedLibSha256(deviceId),
         observedLibSha256: libFp.libSha256)) {
-      pendingDrift = {'iteration': 0, 'stage': 'fingerprint', 'statistic': null, 'threshold': null, 'attribution': 'unknown'};
+      loop.markFingerprintMismatch();
+      lastSources = loop.sourcesNow();
+      pendingDrift = {
+        'iteration': 0,
+        'stage': 'fingerprint',
+        'statistic': null,
+        'threshold': null,
+        'attribution': 'unknown',
+        'uncertainty_attribution': lastSources,
+      };
       if (loop.planning) selector.onDrift();
       onLog?.call('[DRIFT] fingerprint: expected LiteRT $expectedVersion, loaded ${libFp.litertVersion}');
     }
@@ -269,7 +282,7 @@ class AdaptiveRunner {
             : params.iterationsPerRun;
     final sw = Stopwatch();
     final lo = Stopwatch();
-    double? pss, bgCpu, batteryTemp;
+    double? pss, bgCpu, batteryTemp, cpuWall;
     String thermal = await SystemMetrics.getThermalStatus();
     var cpuMark = ProcProbe.cpuTimeMs();
     final wallMark = Stopwatch()..start();
@@ -327,6 +340,15 @@ class AdaptiveRunner {
         sw.stop();
         final nativeUs = built.interpreter.lastNativeInferenceDurationMicroSeconds;
 
+        // cpu/wall ratio over the last 20 inferences of this build (passive, no extra invokes; outside the
+        // loop-overhead timer): fingerprint field and the load surrogate where /proc/stat is unreadable (ADR-0020)
+        if (i % 20 == 19 && cpuMark >= 0) {
+          final cpuNow = ProcProbe.cpuTimeMs();
+          cpuWall = (cpuNow - cpuMark) / math.max(wallMark.elapsedMilliseconds, 1);
+          cpuMark = cpuNow;
+          wallMark.reset();
+        }
+
         // -------- MAPE-K (outside t0..t3), timed as loop overhead
         lo
           ..reset()
@@ -353,7 +375,16 @@ class AdaptiveRunner {
         );
         final outcome = fixedRun
             ? const StepOutcome()
-            : loop.step(i, sample, pssMb: pss, thermalStatus: thermal, bgCpuPct: bgCpu);
+            : loop.step(i, sample,
+                pssMb: pss,
+                thermalStatus: thermal,
+                bgCpuPct: bgCpu,
+                batteryTempC: batteryTemp,
+                cpuWallRatio: cpuWall,
+                threadsObserved: built.config.delegate == 'cpu' && built.threadsBefore < 0
+                    ? built.fingerprint.threadsObserved
+                    : null,
+                kbExpectedMs: priors[cfg.id]);
         Decision? decision = outcome.decision;
         if (decision == null && oracle.isNotEmpty) {
           for (final (from, id) in oracle) {
@@ -364,14 +395,9 @@ class AdaptiveRunner {
         }
         lo.stop();
 
-        // cpu/wall ratio over the first 20 inferences of each build (passive, no extra invokes)
         RuntimeFingerprint fp = built.fingerprint;
-        if (i % 20 == 19 && cpuMark >= 0) {
-          final cpuNow = ProcProbe.cpuTimeMs();
-          final ratio = (cpuNow - cpuMark) / math.max(wallMark.elapsedMilliseconds, 1);
-          fp = fp.withThreads(configured: fp.threadsConfigured, observed: fp.threadsObserved, cpuWall: ratio);
-          cpuMark = cpuNow;
-          wallMark.reset();
+        if (i % 20 == 19 && cpuWall != null) {
+          fp = fp.withThreads(configured: fp.threadsConfigured, observed: fp.threadsObserved, cpuWall: cpuWall);
         }
 
         final drift = outcome.drift;
@@ -382,8 +408,16 @@ class AdaptiveRunner {
             'statistic': drift.statistic,
             'threshold': drift.threshold,
             'attribution': drift.attribution,
+            'uncertainty_attribution': drift.sources,
           };
-          onLog?.call('[DRIFT] ${drift.stage} at $i (${drift.attribution})');
+          lastSources = drift.sources ?? lastSources;
+          onLog?.call('[DRIFT] ${drift.stage} at $i (${drift.sources ?? drift.attribution})');
+        }
+        final env = outcome.envelope;
+        if (env != null) {
+          lastSources = outcome.envelopeSources;
+          onLog?.call('[ENVELOPE] ${env.stage} at $i r=${env.residualLogRatio.toStringAsFixed(3)} '
+              '${env.kbCheck ? '(knowledge-base check) ' : ''}${outcome.envelopeSources}');
         }
 
         writer.add({
@@ -413,6 +447,9 @@ class AdaptiveRunner {
           'output_digest': digest,
           'adaptation_event': pendingEvent,
           'drift_detected_at': pendingDrift,
+          'envelope_violation': env == null
+              ? null
+              : {...env.toJson(), 'kb_check': env.kbCheck, 'uncertainty_attribution': outcome.envelopeSources},
           // 1.2 single injection (legacy analysis) + 1.3 list, one entry per active factor
           'injection': injections.length == 1 ? Map<String, dynamic>.from(injections.values.single) : null,
           'injections': [for (final v in injections.values) Map<String, dynamic>.from(v)],
@@ -430,7 +467,7 @@ class AdaptiveRunner {
               built = await _build(modelSpec, decision.to, libFp, threadOverride);
               from.interpreter.close();
               selector.recordSwitchCost(decision.to, built.loadMs);
-              pendingEvent = _event(decision, built.loadMs);
+              pendingEvent = _event(decision, built.loadMs, lastSources);
             } catch (e) {
               onLog?.call('[EXECUTE] ${decision.to} failed: $e');
               selector.markInfeasible(decision.to, 'build_failed');
@@ -439,7 +476,7 @@ class AdaptiveRunner {
             }
           } else {
             built = _Built(from.interpreter, decision.to, from.effectiveThreads, 0, from.fingerprint);
-            pendingEvent = _event(decision, 0);
+            pendingEvent = _event(decision, 0, lastSources);
           }
           loop.onSwitchExecuted();
           cpuMark = ProcProbe.cpuTimeMs();
@@ -525,11 +562,14 @@ class AdaptiveRunner {
     return out;
   }
 
-  Map<String, dynamic> _event(Decision d, double costMs) => {
+  /// [sources] are written only for switches caused by an analyzed deviation (drift or fingerprint).
+  Map<String, dynamic> _event(Decision d, double costMs, [List<String>? sources]) => {
         'from_config': d.from.id,
         'to_config': d.to.id,
         'reason': reasonToSchema(d.reason),
         'switch_cost_ms': costMs,
+        'uncertainty_attribution':
+            const {SwitchReason.drift, SwitchReason.fingerprintMismatch}.contains(d.reason) ? sources : null,
       };
 
   AdaptiveConfig _initialConfig(
