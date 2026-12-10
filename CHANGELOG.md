@@ -51,6 +51,26 @@ Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 ### Fixed
 - `stats.compare_samples`: p = 1 instead of NaN when all values are tied (SciPy ≥ 1.15).
 
+## 2026-12-09: Phase 1 model-provenance disclosure (v0.3.1, ADR-0016)
+
+### Paper
+- New subsection III-B "Workload Graphs and Inputs": the three models have untrained weights; the detection and
+  QA files are stand-ins with only the EfficientDet-Lite0 / MobileBERT-QA input/output signature; the inputs are
+  synthetic 320x320 JPEGs and hand-written QA pairs (not SQuAD).
+- Abstract, introduction, Table I/II, results, discussion, threats (new "Workload Validity") and conclusion
+  scoped accordingly; Table II no longer cites Tan et al. / Sun et al. as the model source.
+- Digest-parity claim scoped: classification and detection digests were constant (cls:0, det:0) in every record.
+- Hot 8 thermal status: API 28 has no thermal-status API; "none" there means not observed.
+- Future work: re-measure with official pretrained models and real images.
+- PDF recompiled (XeLaTeX): 13 pages, 0 overfull boxes. Data, analysis, figures and tables unchanged.
+
+### Fixed
+- `README.md`, `models/manifest.yaml` (descriptive fields only; files and hashes unchanged), `models/README.md`
+  and `paper/one-pager.md` now state the model provenance.
+
+### Decisions
+- ADR-0016 added to this branch (disclose and relabel now; official models in Phase 2).
+
 ## 2026-12-02 (evening): Acting on the dev-test findings (delegated by the author)
 
 ### Paper
@@ -134,6 +154,32 @@ Three claims in the Phase 1 paper are broader than the processed data:
 - The largest Flutter boundary-overhead median is 5.6 ms, not under 5 ms.
 
 These were recorded for the author's decision.
+
+## 2026-11-22: Phase 1 paper text corrections (v0.3.1, ADR-0015)
+
+### Paper
+Sentences now match the generated data; data, analysis, figures and tables are unchanged:
+- GPU kernel equivalence holds in 5 of 8 configurations; Smart 7 EfficientDet-Lite0 GPU is 15–19 % slower in Flutter.
+- Decode slowdown is 4.20–11.49×.
+- FFI marshalling is 0.65–5.65 ms.
+- Smart 7 CPU kernel ratios are 1.00–1.25.
+- Holm p ranges were updated.
+- "Android 12 Go" became "Android 12".
+- The Smart 7 Native LiteRT 2.20.0 build is now stated in the methodology.
+
+The EXP-001 one-pager gained a scope note.
+
+### Paper (full audit, second pass)
+- Every number in Sections III–VII was checked against processed/raw data. Changes:
+  - Table IV now gives the two-device accounting (47,156 / 46,316).
+  - Hot-8-only results are labelled as such, with Smart 7 values added.
+  - Holm p-values were updated for the pooled families (RQ2 M = 100). EfficientDet FP32 CPU on the Hot 8 is now p_Holm = 0.065.
+  - Model-load captions and decision-matrix ranges were corrected.
+- PDF recompiled: 12 pages, 0 overfull boxes. The pre-correction PDF is kept as `paper/main_v0.3.0.pdf` (untracked).
+
+### Decisions
+- ADR-0015: correct the text before the first public release, as `v0.3.1-multidevice`.
+
 
 ## 2026-11-21: Multi-Device Joint Analysis & Paper Revision (Hot 8 + Smart 7, 46,316 Records)
 

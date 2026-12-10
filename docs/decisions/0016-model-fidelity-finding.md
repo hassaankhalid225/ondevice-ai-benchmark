@@ -1,6 +1,8 @@
 # 0016 · Benchmark models are architecture stubs, not the named pretrained models
 
-- **Status:** accepted (2026-12-02; the author delegated the choice to the agent, to be confirmed at the v0.3.1 read-through)
+- **Status:** accepted (2026-12-02; the author delegated the choice to the agent, to be confirmed at the v0.3.1 read-through).
+  Implemented on `phase1-corrections` on 2026-12-09. The 2026-12-02 commit `d3c92de` that first carried the
+  disclosure was never pushed and is lost; the text was rewritten from this ADR.
 - **Date:** 2026-12-02
 - **Deciders:** Hassaan Khalid (delegated)
 - **Affects:** Phase 1 paper text (frozen, tag `phase1-final`; correction route as in ADR-0015), Phase 2 models and

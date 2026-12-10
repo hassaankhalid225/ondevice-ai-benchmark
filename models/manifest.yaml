@@ -1,9 +1,11 @@
 # Model registry. Generated via models/scripts/export_benchmark_models.py (TensorFlow 2.21.0).
 # Never change this file silently: any change requires an ADR + new version id.
+# Provenance corrected 2026-12-09 (ADR-0016): all three ids below are UNTRAINED graphs built by
+# export_benchmark_models.py. The files and hashes are unchanged; only the descriptive fields were wrong.
 models:
   - id: mobilenetv3_large
     task: image_classification
-    dataset: ImageNet-1k
+    dataset: "none (untrained; weights=None)"
     input: [1, 224, 224, 3]
     variants:
       fp32:
@@ -14,13 +16,13 @@ models:
         file: mobilenetv3_large_int8.tflite
         sha256: 1d76f35adb879b2cde9fe39000ede3d36e6d317027799c6d0927570a22c1e8d1
         size_mb: 5.67
-    source: "TensorFlow Keras Applications (MobileNetV3Large, Howard et al. 2019)"
-    license: "Apache-2.0"
+    source: "Keras MobileNetV3Large architecture (Howard et al. 2019) with weights=None, exported by models/scripts/export_benchmark_models.py"
+    license: "MIT (this repository); Keras architecture code Apache-2.0"
     paper: howard2019searching
 
   - id: efficientdet_lite0
     task: object_detection
-    dataset: COCO 2017
+    dataset: "none (untrained)"
     input: [1, 320, 320, 3]
     variants:
       fp32:
@@ -31,13 +33,13 @@ models:
         file: efficientdet_lite0_int8.tflite
         sha256: 70c5d02357c568d512d76125eef7d687f58a1a9514c301fd25b22675fc910c95
         size_mb: 0.42
-    source: "LiteRT Object Detection Reference (Tan et al. 2020)"
-    license: "Apache-2.0"
-    paper: tan2020efficientdet
+    source: "Stand-in graph, NOT EfficientDet-Lite0: 4 strided Conv2D + global pool + 3 dense heads (~0.4 M params, untrained) with the EfficientDet-Lite0 I/O signature, exported by models/scripts/export_benchmark_models.py"
+    license: "MIT (this repository)"
+    paper: null  # signature mimics tan2020efficientdet; not that model
 
   - id: mobilebert_qa
     task: question_answering
-    dataset: SQuAD 1.1
+    dataset: "none (untrained)"
     input: [1, 384]
     variants:
       fp32:
@@ -48,6 +50,6 @@ models:
         file: mobilebert_qa_int8.tflite
         sha256: 79471b95588d440ee959f19b275667187dc134ee2be426c30f34ea02972360f7
         size_mb: 5.06
-    source: "LiteRT NLP Reference (Sun et al. 2020)"
-    license: "Apache-2.0"
-    paper: sun2020mobilebert
+    source: "Stand-in graph, NOT MobileBERT: embedding + 5 per-token dense layers (untrained, no transformer blocks) with the BERT-QA I/O signature, exported by models/scripts/export_benchmark_models.py"
+    license: "MIT (this repository)"
+    paper: null  # signature mimics sun2020mobilebert; not that model

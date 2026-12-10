@@ -3,6 +3,14 @@
 Model binaries (`*.tflite`) are not committed. This folder holds the registry
 (`manifest.yaml`) and instructions to reproduce the exact files.
 
+## Phase 1 model provenance (ADR-0016)
+The Phase 1 ids `mobilenetv3_large`, `efficientdet_lite0` and `mobilebert_qa` were **not** downloaded from an
+official source. `scripts/export_benchmark_models.py` builds them from Keras code with untrained weights:
+MobileNetV3-Large is the real architecture with `weights=None`; the other two are stand-ins that share only the
+input/output signature of EfficientDet-Lite0 and MobileBERT-QA. `scripts/generate_shared_inputs.py` makes the
+50 synthetic images and 50 hand-written QA pairs. These ids stay registered so Phase 1 remains reproducible.
+Official pretrained models get **new** ids (rule below).
+
 ## Steps
 1. Download each model from its **official** source (record the URL in `manifest.yaml`).
    Prefer pre-converted LiteRT models from the official model zoo so both apps use a
