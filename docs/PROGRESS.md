@@ -3,7 +3,7 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-10 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). Official models integrated in the adaptive app (ADR-0019); RQ2 analyze step (envelope, set-valued attribution) and its scoring written and tested (ADR-0020); no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 27 TBDs; RQ1 needs 4: the bound and heat target by dated rules, the two MobileNet hashes from the author's export, ADR-0019) · **Branch:** `claude/kind-pasteur-reu8w4` (= `claude/determined-wozniak-5oo0e5` + `main` v0.3.1 merge + 2026-12-10 work; pushed) · **Audit:** `docs/phase2/status-audit.md`
+**Last updated:** 2026-12-10 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). Official models integrated in the adaptive app (ADR-0019); RQ2 analyze step (envelope, set-valued attribution) and its scoring written and tested (ADR-0020); no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 27 TBDs; RQ1 needs 4: the bound and heat target by dated rules, the two MobileNet hashes from the author's export, ADR-0019) · **Branch:** `phase2-rq1-rq2` (= `phase2-rq1-prereg` up to `288e699` + `main` v0.3.1 merge + 2026-12-10 work; pushed) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
 Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
@@ -24,7 +24,7 @@ exist. **No Phase 2 data exists yet.**
    RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
    gate, bound = 1.5 × pilot p95 per device × model.
 2. [ ] **Author's PC, device test (EXP-003 §10.3, steps 0–8; planned 2026-12-10):** switch to
-   `claude/kind-pasteur-reu8w4`; `fetch_coco_inputs.py` (commit `models/inputs-phase2.yaml`);
+   `phase2-rq1-rq2`; `fetch_coco_inputs.py` (commit `models/inputs-phase2.yaml`);
    `export_phase2_models.py` (MobileNet hashes into `models/manifest-phase2.yaml`, paste the lock); `export-protocol`,
    `knowledge-base`, `stage_phase2_assets.py`; adaptive APK (record its SHA-256); parity test with the new models;
    Hot 8 factorial + heat curve with `efficientdet_lite0_coco` (→ `target_battery_temp_c`); dev `interaction_aware` /
@@ -87,10 +87,17 @@ exist. **No Phase 2 data exists yet.**
   every phone), not one value per model.
 - **2026-12-09 · TAAS accepted manuscript received** from the co-author (email with the PDF attached; the 2026-12-04 email
   had none). Not stored in the repo.
-- **2026-12-10 · Agent work under the author's delegation.** Branch moved to `claude/kind-pasteur-reu8w4` (includes the
+- **2026-12-10 · Agent work under the author's delegation.** Branch moved to `phase2-rq1-rq2` (includes the
   `main` v0.3.1 merge). Official models integrated in the adaptive app; RQ2 analyze step and scoring (ADR-0020); paper
   and literature note aligned with the full TAAS text. To report with the first RQ1 results: the secondary "more likely"
   measure and the wording that I ≈ 0 is not "no interaction".
+- **2026-12-10 · Branches renamed at the author's request (no "claude" in branch names).** `claude/kind-pasteur-reu8w4`
+  → `phase2-rq1-rq2` (7bd4f2b); `claude/determined-wozniak-5oo0e5` → `phase2-rq1-prereg` (9176b02). The old names
+  still exist on GitHub until the author deletes them (the cloud session may not delete branches).
+  `phase2-rq1-prereg` has one commit not in `phase2-rq1-rq2`: `9176b02` (2026-12-09, another agent session), a second
+  implementation of the official-model integration (`phase2_models.dart`, `benchkit export-models`, `models.json`). It
+  is **not merged**: `phase2-rq1-rq2` carries its own implementation (`dc8f0cf`) plus the RQ2 work. Keep `9176b02` for
+  reference only; do not merge it without reconciling the two.
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist

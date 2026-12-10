@@ -163,16 +163,16 @@ Analysis: `python -m benchkit rq1-analyze` → `data/processed/phase2/rq1_{sessi
       dated amendment to ADR-0019, `benchkit export-protocol`, APK rebuilt.
 - [ ] Campaign s01–s08 per device (step 5).
 
-### 10.3 Steps on the author's PC (PowerShell, repo root, branch `claude/kind-pasteur-reu8w4`)
-Updated 2026-12-10. The branch changed: `claude/kind-pasteur-reu8w4` = the Phase 2 work of
-`claude/determined-wozniak-5oo0e5` + the Phase 1 v0.3.1 corrections from `main` + the official-model integration
+### 10.3 Steps on the author's PC (PowerShell, repo root, branch `phase2-rq1-rq2`)
+Updated 2026-12-10. The branch changed: `phase2-rq1-rq2` = the Phase 2 work of `phase2-rq1-prereg` (up to `288e699`)
++ the Phase 1 v0.3.1 corrections from `main` + the official-model integration
 (ADR-0019) + the RQ2 analyze step (ADR-0020). Every run below is a **dev run** (`--dev`, files in
 `data/raw/phase2/dev/`, never analysed) except step 9.
 
 Step 0, once: branch, Python packages, PYTHONPATH for this PowerShell window. Commit or stash local changes first.
 ```powershell
 git fetch origin
-git switch claude/kind-pasteur-reu8w4
+git switch phase2-rq1-rq2
 pip install -r analysis/requirements.txt pillow tensorflow
 $env:PYTHONPATH = "analysis"
 ```

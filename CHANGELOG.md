@@ -20,7 +20,8 @@ Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 - `benchkit.rq2` and CLI `rq2-analyze`; `rq1` share of sessions above the bound and `more_likely_diff` with CI.
 
 ### Changed
-- Branch `claude/kind-pasteur-reu8w4` now carries the Phase 2 work plus the `main` v0.3.1 merge.
+- Branch `phase2-rq1-rq2` now carries the Phase 2 work plus the `main` v0.3.1 merge. Branches renamed so that no
+  branch name contains "claude": `phase2-rq1-rq2` and `phase2-rq1-prereg` (old names to be deleted by the author).
 - `protocol-adaptive.yaml` 2.0.0 draft: analyze rules, scoring definitions and the RQ1 secondary clause (thresholds
   TBD; 27 TBDs, 4 for RQ1). Schema 1.3: optional `kb_check` and `uncertainty_attribution` in `envelope_violation`.
 - EXP-003 §10.3: runbook for the 2026-12-10 device test (steps 0–10, PowerShell).

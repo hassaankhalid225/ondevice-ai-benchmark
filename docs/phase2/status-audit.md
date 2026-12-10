@@ -1,6 +1,6 @@
 # Phase 2 status audit
 
-**Date:** 2026-12-09 · **Branch:** `claude/determined-wozniak-5oo0e5` (from `phase2-adaptive` at `c5a5022`) ·
+**Date:** 2026-12-09 · **Branch:** `phase2-rq1-prereg` (was `claude/determined-wozniak-5oo0e5`; from `phase2-adaptive` at `c5a5022`) ·
 **Protocol:** `protocol-adaptive.yaml` 2.0.0 (draft, 33 TBDs) · **RQs:** P2-RQ1..P2-RQ3 (ADR-0018)
 
 Audited against `AGENT_PROMPT_self_adaptive_extension.md` Tasks 1–8 and section 5, with the RQ change of
@@ -15,7 +15,7 @@ been run on a phone since 2026-12-02.
 > scripts on the author's PC, integrate the official models in both apps, parity re-check, pilot, campaign.
 > The table below is the state before this update.
 
-> **Update 2026-12-10 (branch `claude/kind-pasteur-reu8w4`, ADR-0020):** official models integrated in the adaptive
+> **Update 2026-12-10 (branch `phase2-rq1-rq2`, ADR-0020):** official models integrated in the adaptive
 > app (registry, hash checks, uint8 inputs with quantisation check, tasks, parity test, asset staging); TAAS read in
 > full (note §0) and the paper aligned; RQ2 analyze step (envelope, set-valued attribution, single_source without
 > attribution) and `benchkit rq2-analyze`; RQ1 secondary "more likely" measure. The table below is updated to this
