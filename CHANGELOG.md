@@ -3,6 +3,36 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-12: Smart 7 dev test reviewed; parity, stressor, heat and runner fixed (ADR-0021, ADR-0022)
+
+### Data
+- Dev data from the author's PC (not campaign data, never analysed): Phase 2 COCO input manifest (`b7601b4`) and
+  23 dev files on `dev-infinix-x6515` (`e6e4237`: 15 factorial runs, 8 RQ2 runs). Results in EXP-003 §10.3.
+
+### Decisions
+- ADR-0021 (under delegation, review pending): the native pre-processing resize is an exact Kotlin port of the Dart
+  `copyResize` linear, because Skia's pixel-centre sampling made the two paths give different tensors (max diff 220
+  levels) and different model outputs (11–22 of 50). Flags a Phase 1 deviation ("bilinear" was two sampling grids)
+  for the author; Phase 1 unchanged.
+- ADR-0022 (under delegation, review pending; amends ADR-0019 items 1, 6, 7): MobileNetV3 int8 deferred; stressor as a
+  foreground service with measured duty; load = half the present cores; preheat on all cores with progress lines;
+  runner heat timeout, keep-awake and charging check. RQ2 surrogate findings recorded for an ADR-0020 amendment.
+
+### Fixed
+- App: `DartLinearResize.kt` replaces `createScaledBitmap` (bit-identical to the Dart output on the 50 inputs on the
+  JVM); shared Dart/JVM golden tests; `float01` native rounding matches Dart.
+- App: `StressService` runs as a foreground service and writes its delivered duty; channel methods `stressStatus` and
+  `presentCores`; load and preheat details carry threads, cores and duty; `[PREHEAT]` log line every 60 s.
+- Runner: heat cells wait `preheat_max_seconds + 300 s` (the old 900 s limit equalled the preheat cap); screen timeout
+  and stay-awake set for the session and restored; a campaign refuses to run unplugged; reruns keep the order log.
+
+### Changed
+- `models/manifest-phase2.yaml`: int8 classifier `status: deferred`; `benchkit export-protocol`, the staging script
+  and the app skip deferred variants; the export script builds int8 only with `--int8`. RQ1 factorial TBDs 4 → 3.
+- `protocol-adaptive.yaml` 2.0.0 draft: `stress_threads: half_present_cores`, `preheat_threads: all_present_cores`,
+  `runs_as: foreground_service`. Harness contract §3, §7.2 and §7 stressor text updated.
+- EXP-003 §10.3: results of 2026-12-12 and a re-test runbook (R1–R6); PROGRESS, status audit.
+
 ## 2026-12-10: Official models in the app, RQ2 analyze step (ADR-0020), paper aligned with the full TAAS text
 
 ### Decisions

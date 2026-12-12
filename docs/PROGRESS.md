@@ -3,7 +3,7 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-10 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). Official models integrated in the adaptive app (ADR-0019); RQ2 analyze step (envelope, set-valued attribution) and its scoring written and tested (ADR-0020); no Phase 2 data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 27 TBDs; RQ1 needs 4: the bound and heat target by dated rules, the two MobileNet hashes from the author's export, ADR-0019) · **Branch:** `phase2-rq1-rq2` (= `phase2-rq1-prereg` up to `288e699` + `main` v0.3.1 merge + 2026-12-10 work; pushed) · **Audit:** `docs/phase2/status-audit.md`
+**Last updated:** 2026-12-12 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). First dev device test with the official models on the Smart 7 (2026-12-12): parity failed and the stressor/heat did not deliver their dose; both fixed in code (ADR-0021, ADR-0022), **device re-test pending**; no Phase 2 campaign data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 26 TBDs; RQ1 needs 3: the bound and heat target by dated rules, the MobileNet fp32 hash from the author's export lock; MobileNet int8 deferred, ADR-0022) · **Branch:** `phase2-rq1-rq2` (pushed; old `claude/*` names may be deleted on GitHub by the author) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
 Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
@@ -22,14 +22,21 @@ exist. **No Phase 2 data exists yet.**
 1. [x] **Phase 2 model and RQ1 decisions** (ADR-0019, 2026-12-09, under delegation; **author to read**): official
    EfficientDet-Lite0 int8 only, MobileNetV3-Large ImageNet fp32 + int8, no QA; 50 + 100 COCO images by a fixed rule;
    RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
-   gate, bound = 1.5 × pilot p95 per device × model.
-2. [ ] **Author's PC, device test (EXP-003 §10.3, steps 0–8; planned 2026-12-10):** switch to
-   `phase2-rq1-rq2`; `fetch_coco_inputs.py` (commit `models/inputs-phase2.yaml`);
-   `export_phase2_models.py` (MobileNet hashes into `models/manifest-phase2.yaml`, paste the lock); `export-protocol`,
-   `knowledge-base`, `stage_phase2_assets.py`; adaptive APK (record its SHA-256); parity test with the new models;
-   Hot 8 factorial + heat curve with `efficientdet_lite0_coco` (→ `target_battery_temp_c`); dev `interaction_aware` /
-   `single_source` runs to see `[ENVELOPE]` and the attributed sets; the same on the Smart 7. Push or send the dev files.
-3. [ ] **Pilot and campaign (EXP-003 §10.3 steps 9–10):** pilot (dev session 90) per device → `benchkit
+   gate, bound = 1.5 × pilot p95 per device × model. Amended 2026-12-12 (ADR-0022): int8 classifier deferred, load =
+   half the present cores; open: per-device heat target if the Smart 7's thermal status never moves.
+2. [x] **Author's PC, device test (EXP-003 §10.3, steps 1–7, run 2026-12-12/13 on the Smart 7, dev data `e6e4237`).**
+   Inputs committed (`b7601b4`); detector verified; results in EXP-003 §10.3. Findings and fixes (agent, 2026-12-12,
+   **author to read**): parity failed because the native resize (Skia, pixel-centre sampling) differs from the Dart
+   `copyResize` → native resize is now an exact Kotlin port, bit-identical on the JVM (ADR-0021; also flags a Phase 1
+   deviation in harness-contract §3 for the author); MobileNet int8 export broken on TF 2.21 → deferred (ADR-0022);
+   stressor got too little CPU (no load effect on cpu1, heat did not heat) → foreground service with measured duty,
+   load = half the present cores, preheat on all cores, `[PREHEAT]` progress lines; runner killed heat cells at its
+   900 s idle limit → heat cells wait preheat cap + 300 s; screen kept awake and charging checked per session.
+2b. [ ] **Author's PC, re-test (EXP-003 §10.3 "Re-test", steps R1–R6, phone plugged in):** fp32 export lock → manifest
+   hash; APK; parity (expect a few levels, 0 digest mismatches); stressor policy `fg` and duty near 1.0; heat curves on
+   the Smart 7 and Hot 8 (Hot 8 600 s value → `target_battery_temp_c`; Smart 7: does thermal status leave `none`?).
+   Then steps 6–7 again on the Smart 7. Send the outputs listed there.
+3. [ ] **Pilot and campaign (EXP-003 §10.3 steps 9–10, after 2b passes):** pilot (dev session 90) per device → `benchkit
    rq1-pilot-bounds` → bound and heat target into the protocol with a dated ADR-0019 amendment → `export-protocol`,
    rebuild → campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
    **First RQ1 results are promised to the co-author by 2026-12-31.**
@@ -50,6 +57,11 @@ exist. **No Phase 2 data exists yet.**
    Open: the knowledge base has priors only for the Phase 1 stand-in model ids; RQ2/RQ3 need priors for the official
    models from the Phase 2 calibration sweep (extend `benchkit knowledge-base`, ADR needed).
 6b. [ ] Device checks still open from 2026-12-02: cpu2 calibration; build with `LITERT_OVERRIDE` and check it loads.
+6c. [ ] **RQ2 surrogates (from the 2026-12-12 runs, ADR-0022 item 6):** `threads_observed` is noisy, `bg_cpu_pct` is
+   null on Android 12 too, drift+load gave [U3_load] then [U4] (U1 missed). Evaluate a steadier thread surrogate and an
+   own-process load surrogate (`/proc/self/task/*/schedstat` run delay) in an ADR-0020 amendment before calibration.
+6d. [ ] Toolchain: Flutter warns that Gradle 8.7 / AGP 8.6.0 / Kotlin 2.0.0 will soon be unsupported (needs Gradle ≥
+   8.14, AGP ≥ 8.11.1, Kotlin ≥ 2.2.20). Upgrade only between campaigns (a toolchain change mid-campaign is a confound).
 7. [ ] Fix the remaining TBDs (planner, detector, envelope, energy) in the pre-registration ADR, set `status: frozen`.
    Runbook decisions: the order clause; which idle run is subtracted for "energy above idle".
 8. [ ] Register mid and high tier devices (`scripts/adb/register_device.py`, `scripts/adb/energy.py probe`) (P2-M4).

@@ -150,15 +150,21 @@ Analysis: `python -m benchkit rq1-analyze` → `data/processed/phase2/rq1_{sessi
 
 ### 10.2 Before the campaign (pre-registration: ADR-0019)
 - [x] Models, inputs, `rq1.configs`, `measure_iterations` 200, `sessions_per_cell` 8, drift `thread_default`
-      (`swap_1_4`), `stress_threads` 4, order (heat blocks last) and start gate (battery ≤ 30 °C): ADR-0019, 2026-12-09.
-- [ ] COCO inputs fetched on the author's PC → `models/inputs-phase2.yaml` committed (step 1 below).
+      (`swap_1_4`), order (heat blocks last) and start gate (battery ≤ 30 °C): ADR-0019, 2026-12-09. Amended
+      2026-12-12 (ADR-0022): load = half the present cores (`half_present_cores`), stressor as a foreground service
+      with measured duty, preheat on all cores; MobileNetV3 int8 deferred (RQ1 classification is fp32 only).
+- [x] COCO inputs fetched on the author's PC → `models/inputs-phase2.yaml` committed (`b7601b4`, 2026-12-12).
 - [ ] Models exported on the author's PC → SHA-256 from `models/phase2/export-lock.json` into
-      `models/manifest-phase2.yaml` (step 2).
+      `models/manifest-phase2.yaml` (step 2). Detector verified (`2e04c53b…`, 2026-12-12); the fp32 classifier hash
+      still needs a written lock (re-test step R1).
 - [ ] `factors.heat.target_battery_temp_c` from the dev re-test preheat curve (step 3, ADR-0019 item 7).
 - [x] App integration of the official models (agent, 2026-12-10, ADR-0019: registry ids, raw uint8 detector input with
       quantisation check, outputs by index, 1000-class classifier, Phase 2 input folder, hash check of every model file).
 - [ ] Parity re-check Dart vs native with the new models, `make phase2-assets`, adaptive APK rebuilt and its SHA-256
-      recorded here (steps 3–5).
+      recorded here (steps 3–5). 2026-12-12: **failed** (max diff 220/152 levels); cause found and fixed in ADR-0021
+      (native resize = exact port of the Dart resize). Re-check on a device pending (re-test step R3).
+- [ ] Stressor dose checked on a device after ADR-0022: duty near 1.0, process policy `fg`, a load effect on `cpu1`
+      (re-test step R4).
 - [ ] Pilot (dev session 90) → `requirement.p95_bound_ms` by `benchkit rq1-pilot-bounds` (step 4, ADR-0019 item 9),
       dated amendment to ADR-0019, `benchkit export-protocol`, APK rebuilt.
 - [ ] Campaign s01–s08 per device (step 5).
@@ -186,16 +192,16 @@ git add models/inputs-phase2.yaml; git commit -m "data(inputs): Phase 2 COCO inp
 ```
 
 Step 2, models (TensorFlow is needed only for MobileNetV3). Writes `models/phase2/*.tflite` (git-ignored) and
-`models/phase2/export-lock.json`:
+`models/phase2/export-lock.json`. Since ADR-0022 the int8 classifier is deferred and not built by default:
 ```powershell
-python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration
+python models/scripts/export_phase2_models.py --out models/phase2
 Get-Content models/phase2/export-lock.json
 ```
-Check in the lock: `efficientdet_lite0_coco/int8` sha256 starts with `2e04c53b`; `mobilenetv3_large_imagenet/int8`
-has `input_quantization` close to `[1.0, 0]` (scale 1, zero point 0; the app refuses the file otherwise). Copy the two
-MobileNet `sha256` values into `models/manifest-phase2.yaml` (`variants.fp32.sha256`, `variants.int8.sha256`, replacing
-`null`) and commit the manifest. `models/phase2/` is git-ignored: paste the lock text into the chat for the record.
-Dev runs work without the hashes (the app logs the measured hash); campaign runs refuse a `null` hash.
+Check in the lock: `efficientdet_lite0_coco/int8` sha256 starts with `2e04c53b`; `mobilenetv3_large_imagenet/fp32`
+has `sanity_top1` 'military uniform'. Copy the fp32 `sha256` into `models/manifest-phase2.yaml`
+(`variants.fp32.sha256`, replacing `null`) and commit the manifest. `models/phase2/` is git-ignored: paste the lock
+text into the chat for the record. Dev runs work without the hash (the app logs the measured hash); campaign runs
+refuse a `null` hash.
 
 Step 3, app assets (what `make phase2-assets` does): protocol with model hashes, knowledge base, and the model and
 image files copied into the app after their hashes are checked. `stage_phase2_assets.py` must end without `ERROR`:
@@ -270,4 +276,82 @@ python -m benchkit rq1-analyze
 After each step, push the dev files and the commits to the branch, or send the files, so the agent can check them:
 `git add data/raw/phase2/dev; git commit -m "data(exp-003): dev re-test <date> (not campaign data)"; git push`.
 
-Results 2026-12-10: (to fill: APK SHA-256, parity output, heat curve, step 7 observations).
+Results 2026-12-10: not run on that day; the steps ran on 2026-12-12 on the Smart 7 (below).
+
+#### Results 2026-12-12/13, Smart 7 (`dev-infinix-x6515`), steps 1–7 (dev, never analysed)
+Phone: Infinix Smart 7 (`Infinix_X6515`), MT6761 (four Cortex-A53 cores), Android 12 / API 31, wireless ADB, **not
+charging** (author's decision; the protocol says plugged in). PC: Flutter 3.44.5, Python 3.11.9, TensorFlow 2.21.0.
+Files: `data/raw/phase2/dev/dev-infinix-x6515/` (`e6e4237`; 15 factorial files `s06`, 8 RQ2 files `s07`). The full
+report is in the conversation of 2026-12-12; the facts that matter are here.
+- **Step 1** inputs: 50 + 100 COCO images, 0 skipped by rule 4, manifest committed (`b7601b4`).
+- **Step 2** models: detector OK (`2e04c53b…`). MobileNetV3 int8 failed (XNNPACK prepare, node 130; without delegates
+  top-1 'Windsor tie' 0.203); fp32 fine ('military uniform' 0.862). Rerun with `--skip-mobilenet`, so no lock for
+  MobileNet and no hash in the manifest. → ADR-0022 item 1 (int8 deferred).
+- **Step 4** APK SHA-256 `9D6DFC72754CE175D175A8D4C26A44465E088DEDE2C233C3CAC6702BE84E6770` (164,074,473 B). Gradle
+  warned that Flutter will soon need Gradle ≥ 8.14, AGP ≥ 8.11.1 and Kotlin ≥ 2.2.20.
+- **Step 5 parity: FAIL.** `[PARITY]` max|diff| / digest mismatches: `mobilenetv3_large_imagenet` fp32 220 / 11,
+  int8 220 / 22; `efficientdet_lite0_coco` int8 152 / 17; stand-ins `mobilenetv3_large` fp32 0.282 / 0, int8 72 / 0;
+  `efficientdet_lite0` fp32 and int8 0.0157 / 0. Cause: different resize sampling grids (ADR-0021). The Dart-vs-native
+  comparisons in these dev files are confounded by different pre-processing.
+- **Step 6 factorial** (detector, medians of `end_to_end_ms`, ms): cpudef steady 658.2, drift 399.8, load 642.7,
+  drift+load 815.8, heat 654.8; cpu1 430.4, 200.6, 430.2, 633.0, 433.8; cpu4 204.7, 431.3, 625.1, 443.1, 681.4
+  (heat cpu4 p95 1669). Drift worked (threads cpu1 → 3 observed, cpu4 → 1). Load slowed only cpu4 and heat matched
+  steady in two of three cells: the stressor did not get its intended CPU share (ADR-0022 item 2). Thermal status
+  stayed `none`; every preheat ran to the 900 s cap; battery at 600 s: 24.6, 25.1, 29.3 °C (flat or falling curves).
+  `threads_observed` is noisy (steady cpu1 shows 4, cpu4 shows 7).
+- **Step 7 RQ2** (interaction_aware / single_source × steady, drift, load, drift+load; 300 iterations): drift →
+  envelope at it119 [U1] (correct), plus a change-detector event at it89 [U5] before the onset; load → no `U3_load`
+  event (`bg_cpu_pct` null on Android 12 too; load did not reach cpudef); drift+load → it119 [U3_load] (U1 missed,
+  threads 4 → 4) and it223 [U4] when the load ended; steady → two [U5] events. Every run made one `explore` switch
+  near it185 (cpudef → cpu1_int8_dart, about 20 ms). `single_source` records carry no attribution (as designed);
+  `kb_expected_ms` null (no priors yet). → ADR-0022 item 6 (for an ADR-0020 amendment).
+- **Runner and session:** heat cells timed out at the runner's 900 s idle limit (= the preheat cap) and were
+  force-stopped; two were rerun by a throwaway script. The screen locked between cells and wireless ADB dropped twice.
+  A rerun overwrote the order log. → ADR-0022 item 5.
+- Durations: step 6 took 2 h 27 min plus 56 min of reruns; step 7 29 min.
+
+#### Re-test after ADR-0021 and ADR-0022 (next device session; dev runs)
+Goal: show that parity passes, the stressor gets its dose, heat heats, and the runner survives a heat cell. Phone
+**plugged in** (charger; wireless ADB still works), screen lock without PIN if possible. Pull the branch first
+(`git pull`).
+
+Step R1, models (fp32 lock) and assets, then commit the manifest hash:
+```powershell
+python models/scripts/export_phase2_models.py --out models/phase2
+Get-Content models/phase2/export-lock.json
+```
+Copy `mobilenetv3_large_imagenet/fp32` `sha256` into `models/manifest-phase2.yaml`, then
+`python -m benchkit export-protocol` (expect 2 factorial TBDs: the bound and the heat target),
+`python models/scripts/stage_phase2_assets.py` (expect "int8: deferred (ADR-0022), not staged"), and commit:
+`git commit -am "data(models): MobileNetV3 fp32 hash from export lock (ADR-0019, ADR-0022)"`.
+
+Step R2, build the adaptive APK (step 4) and record its SHA-256. Optional JVM check of the resize port:
+`cd apps/flutter_bench/android; ./gradlew :app:testReleaseUnitTest; cd ../../..` (expects 3 tests passed).
+
+Step R3, parity (step 5). Expect for `mobilenetv3_large_imagenet` fp32 and `efficientdet_lite0_coco` int8 a max|diff|
+of a few levels (desk check with libjpeg-turbo: 3) and `digest_mismatches=0/50`. The int8 classifier prints
+"skipped: not offered". Send all `[PARITY]` lines. If a digest still differs, follow ADR-0021 "If parity still fails".
+
+Step R4, stressor check (about 5 min). Start a load run:
+```powershell
+python -m benchkit phase2-run -d dev-infinix-x6515 -k 8 --mode factorial --models efficientdet_lite0_coco --config-ids cpu1_int8_native --scenarios load steady --install --dev --cooldown 30
+```
+While the `load` cell runs, in a second PowerShell window (single quotes, so the phone's shell expands `$(…)`):
+```powershell
+adb shell 'ps -A -o PID,PCY,NAME | grep stress'
+adb shell 'cat /proc/$(pidof pk.edu.uos.bench.flutter_bench:stress)/cgroup'
+```
+Expect the policy column `fg` (not `bg`), the load injection detail `2 threads (half_present_cores, 4 cores present),
+duty 0.9… over … s`, and `cpu1` slower under load than in steady. Send the `ps` and `cgroup` output and the detail.
+
+Step R5, heat curve on the Smart 7 (and on the Hot 8 for its battery target), one cell each:
+```powershell
+python -m benchkit phase2-run -d dev-infinix-x6515 -k 8 --mode factorial --models efficientdet_lite0_coco --config-ids cpu1_int8_native --scenarios heat --dev
+```
+Expect `[PREHEAT] 60 s battery … thermal … duty …` lines every minute, the run ending `done` (no runner timeout), and
+a preheat detail with `threads 4 of 4 cores, duty …` and a rising curve. On the Smart 7, note whether the thermal
+status leaves `none` (if it never does, ADR-0022 item 4 needs the per-device battery target). On the Hot 8
+(`-d dev-infinix-mobility-limited-infinix-x650c`), the 600 s value, rounded down, is `target_battery_temp_c`.
+
+Step R6, only if R3–R5 pass: repeat steps 6 and 7 on the Smart 7 (plugged in) and send the files as before. Then the
+pilot (step 9).

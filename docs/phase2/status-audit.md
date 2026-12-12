@@ -21,6 +21,13 @@ been run on a phone since 2026-12-02.
 > attribution) and `benchkit rq2-analyze`; RQ1 secondary "more likely" measure. The table below is updated to this
 > state. Device verification of all of it is EXP-003 §10.3 (planned 2026-12-10).
 
+> **Update 2026-12-12 (ADR-0021, ADR-0022):** first device test with the official models (Smart 7, dev data
+> `e6e4237`). Inputs fetched (`b7601b4`); detector verified; parity **failed** (resize sampling grids) and is fixed in
+> code (exact Kotlin port, bit-identical on the JVM); MobileNet int8 deferred; the stressor did not get its CPU share
+> (no load effect on cpu1, no heating) and now runs as a foreground service with measured duty; load = half the
+> present cores; runner heat timeout, keep-awake and charging check fixed. Device re-test pending (EXP-003 §10.3
+> R1–R6). Rows 4.3, 4.8 and 4.9 below are updated to this state.
+
 ## Status table
 
 | # | Item | Status | Evidence | What is missing |
@@ -37,13 +44,13 @@ been run on a phone since 2026-12-02.
 | 3.3 | Harness contract, adaptive mode | Done | `benchmark-spec/harness-contract.md` §7 (2.0.0 naming, factorial mode) | – |
 | 4.1 | Runtime fingerprint | Done | `fingerprint.dart`; Hot 8 dev test 2026-12-02 | re-test after ADR-0017 fix (**blocked on me**) |
 | 4.2 | Per-stage monitor | Done | `adaptive_runner.dart`; Hot 8 dev test | – |
-| 4.3 | Native pre-processing + parity test | Partial | `integration_test/native_preprocess_parity_test.dart` (official models and encodings, 2026-12-10) | must run on device (EXP-003 §10.3 step 5) |
+| 4.3 | Native pre-processing + parity test | Partial | parity test ran on the Smart 7 2026-12-12: FAIL (max diff 220); fixed by `DartLinearResize.kt` (ADR-0021), bit-identical on the JVM, golden tests on both sides | device re-run (EXP-003 §10.3 R3) |
 | 4.4 | Drift-injection build flavor | Partial | `LITERT_OVERRIDE` in `android/app/build.gradle` | never built and loaded on a phone |
 | 4.5 | Analyze: fingerprint → envelope → attribution | Done | `analyze.dart`, `mape_k.dart`, `analyze_test.dart` (14 tests); ADR-0020 | thresholds TBD; device run; Android 9 load surrogate is indirect |
 | 4.6 | Selector with hysteresis | Done | `selector.dart`, `selector_test.dart` (pass) | device re-test |
 | 4.7 | Controllers incl. single-source | Done | `single_source`: no fingerprint, envelope or attribution (unit-tested) | device run |
-| 4.8 | Factor cells and factorial mode (RQ1) | Done | `scenario_factors.dart` + tests; `--es mode factorial`; schema 1.3 records | device run |
-| 4.9 | Official models and real images (ADR-0016) | Partial | ADR-0019; `adaptive_models.dart`, `phase2_tasks.dart`, `stage_phase2_assets.py`, tests | export and COCO fetch on the author's PC; device run |
+| 4.8 | Factor cells and factorial mode (RQ1) | Partial | factorial mode ran on the Smart 7 (15 dev files, 2026-12-12); drift works; load/heat dose too low → stressor fix (ADR-0022) | device re-test R4–R5 (duty, heat curve) |
+| 4.9 | Official models and real images (ADR-0016) | Partial | ADR-0019; COCO inputs fetched (`b7601b4`); detector verified and run on the Smart 7; int8 classifier deferred (ADR-0022) | MobileNet fp32 export lock and hash (R1) |
 | 5.1 | `benchkit knowledge-base` | Done | `knowledge_base.py`, tests pass | priors for the official models from the Phase 2 calibration sweep (ADR needed) |
 | 5.2 | Controller comparison | Done | `phase2.compare_controllers` (interaction_aware vs default, best_static, single_source, oracle) | – |
 | 5.3 | RQ1 analysis | Done | `benchkit/rq1.py`, `rq1-analyze`, `test_rq1.py` (synthetic) | – |
@@ -74,6 +81,18 @@ counted as done until it has run on a phone.
 
 This measures the code and documents only. No Phase 2 data exists yet: the RQ1 campaign (official models, factorial
 cells on the Hot 8 and Smart 7) has not started, so progress towards the paper's results is near 0 %.
+
+## Build health (2026-12-12 in the cloud container)
+
+| Check | Result |
+|---|---|
+| Python `benchkit` tests | 159 passed; `test_find_adb` fails only because the container has no `adb` |
+| `ruff check analysis/benchkit analysis/tests` | clean |
+| Flutter analyzer | no issues (only the pre-existing missing `assets/models/` warning: Phase 1 binaries are git-ignored) |
+| Flutter tests | 64 passed |
+| Kotlin: `DartLinearResize` vs Dart output, 50 COCO inputs × 224/320 | bit-identical (JVM, kotlinc 2.1.0); JVM unit test 3 passed |
+| Kotlin: `AdaptiveChannels.kt`, `StressService.kt`, `DartLinearResize.kt` | compile against `android.jar` (API 36) + Flutter embedding; APK not built (no Android SDK) |
+| `paper-phase2` | not re-compiled (no TeX engine in this container) |
 
 ## Build health (2026-12-10 in the cloud container)
 
