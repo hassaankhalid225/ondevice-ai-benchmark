@@ -76,3 +76,17 @@ int driftThreadsAfter(int configured, {int? threadsAfter}) {
   if (threadsAfter != null && threadsAfter != c) return threadsAfter;
   return c == 1 ? 4 : 1;
 }
+
+/// Stressor thread count (ADR-0022). [spec] is the protocol value: a fixed number, `half_present_cores`
+/// (load: max(1, cores ~/ 2)) or `all_present_cores` (heat preheat: every core). [presentCores] is the count from
+/// `/sys/devices/system/cpu/present`, which does not change when cores are hot-unplugged.
+int resolveStressThreads(Object? spec, {required int presentCores, required int fallback}) {
+  if (spec is num) return spec.toInt();
+  final cores = presentCores < 1 ? 1 : presentCores;
+  return switch (spec) {
+    null => fallback,
+    'half_present_cores' => cores ~/ 2 < 1 ? 1 : cores ~/ 2,
+    'all_present_cores' => cores,
+    _ => throw ArgumentError('unknown stress thread rule: $spec'),
+  };
+}

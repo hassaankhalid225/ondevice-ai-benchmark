@@ -47,6 +47,16 @@ typical Flutter developers do. This is a **deliberate** realism choice and is st
 A "native-preprocess" Flutter variant (preprocessing done via platform code) is a candidate
 extension (ADR required).
 
+> **Known Phase 1 deviation (found 2026-12-12, ADR-0021; Phase 1 data and paper unchanged).** "Bilinear"
+> was not one algorithm in Phase 1. The Flutter app's `copyResize(linear)` samples the source at
+> `x · (W_src / W_dst)`; the native app's `Bitmap.createScaledBitmap(filter = true)` (Skia) samples at pixel
+> centres, `(x + 0.5) · (W_src / W_dst) − 0.5`. Both do one 2 × 2 interpolation per output pixel, so the
+> amount of work is the same, but the pixels differ. Phase 1 inputs are 320 × 320, so detection (320) did no
+> resize and was affected only by the decoders; classification (320 → 224) was affected by the resize too.
+> The Phase 1 stand-in models give a constant output, so no Phase 1 result depends on these pixels; the
+> latency stage still timed two slightly different resize routines. This is for the author to decide
+> whether to mention as an erratum or threat (Phase 1 is frozen at `phase1-final`).
+
 ## 4. Postprocessing
 | Task | Output → `output_digest` |
 |---|---|
@@ -98,18 +108,28 @@ itself adaptive.
 
 ### 7.2 Native pre-processing path (`preprocess_path = native`)
 - Dart passes the **encoded JPEG bytes already in memory** (same t0 as the Dart path) over a platform
-  channel `pk.edu.uos.bench/preprocess`, method `preprocessImage`, with `{bytes, size, int8}`.
-- Kotlin side, algorithm-identical to `apps/android_native_bench` `ClassificationTask`/`DetectionTask`:
-  `BitmapFactory.decodeByteArray` (ARGB_8888) → `Bitmap.createScaledBitmap(size, size, filter = true)` →
-  `getPixels` → NHWC RGB; fp32: `v / 255.0f`; int8: `v - 128` as signed byte.
-- Returns a `Float32List` / `Int8List` (typed data; no nested lists), copied once into the input buffer.
+  channel `pk.edu.uos.bench/preprocess`, method `preprocessImage`, with `{bytes, size, encoding}`.
+- Kotlin side (ADR-0021): `BitmapFactory.decodeByteArray` (ARGB_8888) → `getPixels` →
+  `DartLinearResize.resize`, an exact port of the Dart path's `copyResize(..., Interpolation.linear)`
+  from the `image` package 4.12.0 (same sampling `x · W_src / W_dst`, same double arithmetic, truncation
+  to 8 bits) → NHWC RGB → element rule by `encoding`, the same four rules and arithmetic as the Dart
+  `InputEncoding` (`float01` v / 255, `int8c` v − 128, `float255` v, `uint8` v).
+  The resize therefore gives the same bytes as the Dart path for the same decoded pixels (checked on the
+  50 Phase 2 inputs and by a shared golden: `test/adaptive/resize_parity_golden_test.dart` and the JVM test
+  `android/app/src/test/.../DartLinearResizeTest.kt`). Only the JPEG decoders differ (libjpeg-turbo in
+  `BitmapFactory` vs the `image` package decoder). Before ADR-0021 this step was
+  `Bitmap.createScaledBitmap(filter = true)`, as in `apps/android_native_bench`, which failed parity.
+- Returns a `Float32List` / `Uint8List` (typed data; no nested lists), copied once into the input buffer.
 - Timers: `decode_ms` (decode only, measured in Kotlin and returned), `preprocess_ms` = t1 − t0 in Dart,
   so it includes channel transfer both ways. That is the cost a developer pays and is reported as such.
 - **Parity test (required before data collection):** on-device `integration_test` runs all 50 inputs
   through both paths for each vision model and precision and checks
-  (a) max absolute tensor difference ≤ tolerance (fp32: TBD, int8: TBD levels; JPEG decoders and
-  bilinear filters differ slightly, so exact equality is not expected), and
-  (b) identical `output_digest` with the native app for every input. Results go in the EXP log.
+  (a) max absolute tensor difference ≤ tolerance (provisional: 4 levels of the 8-bit pixel value,
+  i.e. 4/255 for `float01`; to be frozen in `protocol-adaptive.yaml` before the campaign; the JPEG decoders
+  differ slightly, so exact equality is not expected), and
+  (b) identical `output_digest` from both paths for every input (same interpreter). Results go in the
+  EXP log. If (b) still fails after ADR-0021 because of the decoders alone, see ADR-0021 "If parity
+  still fails".
 
 ### 7.3 Execution in adaptive mode
 ```
@@ -149,9 +169,17 @@ run:     for i in 0 ..< iterations_per_run:
   active factor) and `requirement_bound_ms` (null while TBD; the bound for this device and model,
   `requirement.p95_bound_ms` is `{model: {device_id: ms}}` or `{model: ms}`, ADR-0019) with `requirement_violated`
   per inference.
-- Heat factor: the :stress process burns CPU until thermal status ≥ `factors.heat.target_thermal_status` (API ≥ 29)
-  or battery temperature ≥ `target_battery_temp_c` (API < 29), at most `preheat_max_seconds`; the injection detail
-  records how it ended, the API level and the battery temperature every 60 s (`curve`).
+- Stressor (ADR-0022): `StressService` runs as a **foreground service** in its own `:stress` process (so its CPU time
+  is not the app's own and it keeps foreground scheduling priority), N busy threads. Each thread measures its own CPU
+  time; the delivered dose `duty` (CPU time / wall time per thread) is written to a status file and copied into the
+  injection detail. N for load = `factors.load.stress_threads` (`half_present_cores`: max(1, present cores / 2),
+  from `/sys/devices/system/cpu/present`); the detail reads `N threads (half_present_cores, C cores present), duty D
+  over T s`, updated every `bg_cpu_every_n_iterations`.
+- Heat factor: the stressor burns `factors.heat.preheat_threads` threads (`all_present_cores`) until thermal status ≥
+  `factors.heat.target_thermal_status` (API ≥ 29) or battery temperature ≥ `target_battery_temp_c` (API < 29), at most
+  `preheat_max_seconds`; a `[PREHEAT]` log line every 60 s (battery, thermal status, duty) keeps the orchestrator
+  informed; the injection detail records how it ended, the API level, threads and cores, duty and the battery
+  temperature every 60 s (`curve`).
 - File name: `<YYYYMMDD>_flutter_<model>_<controller>_<cell>_s<NN>.jsonl`; calibration sweep:
   `<YYYYMMDD>_flutter_<model>_<config_id>_calibration[-<heat|load>]_s<NN>.jsonl`; P2-RQ1 factorial run
   (`--es mode factorial`, fixed configuration, no loop, 20 warm-up + `rq1.measure_iterations`, every factor

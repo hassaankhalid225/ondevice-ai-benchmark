@@ -1,6 +1,7 @@
 /// Models the adaptive app can run (ADR-0016, ADR-0019).
 ///
-/// * Phase 2 (official pretrained, `models/manifest-phase2.yaml`): `mobilenetv3_large_imagenet` (fp32, int8) and
+/// * Phase 2 (official pretrained, `models/manifest-phase2.yaml`): `mobilenetv3_large_imagenet` (fp32; int8 deferred,
+///   ADR-0022) and
 ///   `efficientdet_lite0_coco` (int8 only), with the 50 COCO evaluation images in `assets/inputs-phase2/vision/`.
 ///   Their files and expected SHA-256 come from the generated `protocol.json` (`model_files`, written by
 ///   `benchkit export-protocol` from the manifest), so filling a hash needs no code change.
@@ -97,8 +98,10 @@ class AdaptiveModels {
           task: 'classification',
           phase: 2,
           inputSize: 224,
-          files: _files(id, modelFiles, const ['fp32', 'int8']),
-          sha256: _hashes(id, modelFiles, const ['fp32', 'int8']),
+          // int8 is deferred (ADR-0022): `benchkit export-protocol` leaves it out of model_files, so the bundled
+          // protocol offers fp32 only. Without model_files (unit tests) both precisions are listed.
+          files: _files(id, modelFiles, _offered(id, modelFiles, const ['fp32', 'int8'])),
+          sha256: _hashes(id, modelFiles, _offered(id, modelFiles, const ['fp32', 'int8'])),
           encodings: const {'fp32': InputEncoding.float255, 'int8': InputEncoding.uint8},
           // int8 = full-integer PTQ calibrated on 0..255 inputs: scale 1, zero point 0 (export_phase2_models.py)
           uint8Quant: const {'int8': ExpectedQuant(1.0, 0)},
@@ -135,6 +138,13 @@ class AdaptiveModels {
       },
       inputsDir: 'assets/inputs/vision',
     );
+  }
+
+  /// The precisions of [known] that `model_files` lists for [id]; all of [known] if it has no entry for [id].
+  static List<String> _offered(String id, Map<String, dynamic> modelFiles, List<String> known) {
+    final m = modelFiles[id] as Map?;
+    if (m == null) return known;
+    return [for (final p in known) if (m.containsKey(p)) p];
   }
 
   static Map<String, String> _files(String id, Map<String, dynamic> modelFiles, List<String> precisions) => {

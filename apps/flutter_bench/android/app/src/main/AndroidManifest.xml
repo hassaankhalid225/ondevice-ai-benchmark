@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Phase 2 stressor runs as a foreground service (ADR-0022); specialUse type for targetSdk 34 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application
         android:label="Flutter Benchmark"
         android:name="${applicationName}"
@@ -25,11 +28,16 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- Phase 2: background-load stressor in its own process (harness-contract §7) -->
+        <!-- Phase 2: load/heat stressor in its own process, as a foreground service (harness-contract §7, ADR-0022) -->
         <service
             android:name=".StressService"
             android:exported="false"
-            android:process=":stress" />
+            android:foregroundServiceType="specialUse"
+            android:process=":stress">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Benchmark CPU load generator for controlled performance experiments" />
+        </service>
     </application>
 </manifest>
 

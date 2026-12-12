@@ -159,12 +159,14 @@
    "target_thermal_status": "moderate",
    "target_battery_temp_c": null,
    "preheat_max_seconds": 900,
+   "preheat_threads": "all_present_cores",
    "reheat_between_sessions": true
   },
   "load": {
    "source": "U3",
    "method": "stress_process",
-   "stress_threads": 4
+   "stress_threads": "half_present_cores",
+   "runs_as": "foreground_service"
   },
   "onset": {
    "rq1": {
@@ -390,10 +392,6 @@
   "mobilenetv3_large_imagenet": {
    "fp32": {
     "file": "assets/models-phase2/mobilenetv3_large_imagenet_fp32.tflite",
-    "sha256": null
-   },
-   "int8": {
-    "file": "assets/models-phase2/mobilenetv3_large_imagenet_int8.tflite",
     "sha256": null
    }
   },

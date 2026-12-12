@@ -41,11 +41,15 @@ object AdaptiveChannels {
                     "battery" -> result.success(battery(activity))
                     "otherProcessCpuPct" -> result.success(otherProcessCpuPct())
                     "startStress" -> {
+                        File(activity.filesDir, StressService.STATUS_FILE).delete() // no stale dose from a previous run
                         val i = Intent(activity, StressService::class.java)
                             .putExtra("threads", call.argument<Int>("threads") ?: 2)
-                        activity.startService(i)
+                        if (Build.VERSION.SDK_INT >= 26) activity.startForegroundService(i) else activity.startService(i)
                         result.success(true)
                     }
+                    // Delivered stressor dose written by StressService (ADR-0022), or null before its first write.
+                    "stressStatus" -> result.success(stressStatus(activity))
+                    "presentCores" -> result.success(presentCores())
                     "stopStress" -> {
                         activity.stopService(Intent(activity, StressService::class.java))
                         result.success(true)
@@ -69,47 +73,70 @@ object AdaptiveChannels {
     }
 
     /**
-     * Native pre-processing path, algorithm-identical to apps/android_native_bench
-     * Classification/DetectionTask: decode -> createScaledBitmap(filter=true) -> NHWC RGB.
-     * Element rule by `encoding` (same four rules as the Dart `InputEncoding`):
-     * float01: v / 255f (Phase 1), int8c: v - 128 (Phase 1 int8), float255: v as float (Phase 2 MobileNetV3 fp32),
+     * Native pre-processing path (harness-contract §7.2, ADR-0021): BitmapFactory decode -> [DartLinearResize]
+     * (an exact port of the Dart path's `copyResize` linear) -> NHWC RGB. Until ADR-0021 this used
+     * createScaledBitmap(filter=true) like apps/android_native_bench, which samples at pixel centres and did not
+     * match the Dart tensors (EXP-003 §10.3). The decoders still differ (libjpeg-turbo vs the `image` package).
+     * Element rule by `encoding` (same four rules as the Dart `InputEncoding`, same arithmetic):
+     * float01: v / 255 (Phase 1), int8c: v - 128 (Phase 1 int8), float255: v as float (Phase 2 MobileNetV3 fp32),
      * uint8: the raw byte v (Phase 2 uint8 inputs). Input bytes are already in memory (t0 parity with the Dart path).
      */
     fun preprocessImage(bytes: ByteArray, size: Int, encoding: String): Map<String, Any> {
         val t0 = SystemClock.elapsedRealtimeNanos()
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         val decodeMs = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
-        val resized = Bitmap.createScaledBitmap(bitmap, size, size, true)
-        val px = IntArray(size * size)
-        resized.getPixels(px, 0, size, 0, 0, size, size)
+        val w = bitmap.width
+        val h = bitmap.height
+        val src = IntArray(w * h)
+        bitmap.getPixels(src, 0, w, 0, 0, w, h)
+        bitmap.recycle()
+        val rgb = ByteArray(size * size * 3)
+        DartLinearResize.resize(src, w, h, size, rgb)
+        val n = rgb.size
         val tensor: Any = when (encoding) {
-            "int8c", "uint8" -> {
-                val shift = if (encoding == "int8c") 128 else 0
-                val out = ByteArray(size * size * 3)
-                var i = 0
-                for (p in px) {
-                    out[i++] = (((p shr 16) and 0xFF) - shift).toByte()
-                    out[i++] = (((p shr 8) and 0xFF) - shift).toByte()
-                    out[i++] = ((p and 0xFF) - shift).toByte()
-                }
-                out
-            }
-            "float01", "float255" -> {
-                val div = if (encoding == "float01") 255.0f else 1.0f
-                val out = FloatArray(size * size * 3)
-                var i = 0
-                for (p in px) {
-                    out[i++] = ((p shr 16) and 0xFF) / div
-                    out[i++] = ((p shr 8) and 0xFF) / div
-                    out[i++] = (p and 0xFF) / div
-                }
-                out
-            }
+            "uint8" -> rgb
+            "int8c" -> ByteArray(n) { i -> ((rgb[i].toInt() and 0xFF) - 128).toByte() }
+            // Dart computes r / 255.0 in double and stores it in a Float32List: same rounding here.
+            "float01" -> FloatArray(n) { i -> ((rgb[i].toInt() and 0xFF) / 255.0).toFloat() }
+            "float255" -> FloatArray(n) { i -> (rgb[i].toInt() and 0xFF).toFloat() }
             else -> throw IllegalArgumentException("unknown input encoding: $encoding")
         }
-        if (resized !== bitmap) resized.recycle()
-        bitmap.recycle()
         return mapOf("tensor" to tensor, "decodeMs" to decodeMs)
+    }
+
+    /** `threads`, `wallMs`, `cpuMs` (list), `duty` from the stressor's status file; null if absent. */
+    private fun stressStatus(activity: Activity): Map<String, Any>? {
+        val f = File(activity.filesDir, StressService.STATUS_FILE)
+        if (!f.exists()) return null
+        val kv = f.readText().trim().split(" ").mapNotNull { p ->
+            val j = p.indexOf('=')
+            if (j <= 0) null else p.substring(0, j) to p.substring(j + 1)
+        }.toMap()
+        return mapOf(
+            "threads" to (kv["threads"]?.toIntOrNull() ?: 0),
+            "wallMs" to (kv["wall_ms"]?.toLongOrNull() ?: 0L),
+            "cpuMs" to (kv["cpu_ms"]?.split(",")?.mapNotNull { it.toLongOrNull() } ?: emptyList()),
+            "duty" to (kv["duty"]?.toDoubleOrNull() ?: 0.0),
+        )
+    }
+
+    /**
+     * Number of CPU cores the kernel reports as present (`/sys/devices/system/cpu/present`, e.g. "0-7"), which
+     * does not change when cores are hot-unplugged; falls back to availableProcessors (ADR-0022 load dose).
+     */
+    private fun presentCores(): Int {
+        try {
+            val txt = File("/sys/devices/system/cpu/present").readText().trim()
+            var n = 0
+            for (part in txt.split(",")) {
+                val r = part.split("-")
+                n += if (r.size == 2) r[1].toInt() - r[0].toInt() + 1 else 1
+            }
+            if (n > 0) return n
+        } catch (_: Exception) {
+        }
+        return Runtime.getRuntime().availableProcessors()
     }
 
     /** Path + SHA-256 of the loaded LiteRT library (extracted file, or the APK zip entry). */

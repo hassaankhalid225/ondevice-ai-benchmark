@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_bench/src/adaptive/adaptive_models.dart';
+import 'package:flutter_bench/src/adaptive/adaptive_params.dart';
 import 'package:flutter_bench/src/adaptive/config_space.dart';
 import 'package:flutter_bench/src/adaptive/phase2_tasks.dart';
 import 'package:flutter_bench/src/adaptive/vision_preprocess.dart';
@@ -22,8 +23,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
-// Provisional tolerances until fixed in protocol-adaptive.yaml (pre-registration): reported, then frozen.
-// A few 8-bit levels: the JPEG IDCT and the bilinear filters of the `image` package and Android differ slightly.
+// Provisional tolerance until fixed in protocol-adaptive.yaml (pre-registration): reported, then frozen.
+// Since ADR-0021 both paths run the same resize (DartLinearResize.kt is an exact port of copyResize linear), so
+// the only remaining difference is the JPEG decoder (BitmapFactory/libjpeg-turbo vs the `image` package).
+// Desk check (ADR-0021): libjpeg-turbo via Pillow vs the `image` package on the 50 inputs, max 3 levels.
 const double levelTolerance = 4;
 
 double toleranceFor(InputEncoding e) => e == InputEncoding.float01 ? levelTolerance / 255 : levelTolerance;
@@ -31,10 +34,22 @@ double toleranceFor(InputEncoding e) => e == InputEncoding.float01 ? levelTolera
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  // Precisions as the bundled protocol offers them (a deferred variant, ADR-0022, is not bundled or tested).
+  // The list of tests is fixed before the protocol asset is read, so a precision missing from it is skipped inside.
+  late final Map<String, dynamic> modelFiles;
+  setUpAll(() async {
+    modelFiles = (await AdaptiveParams.load(dev: true)).modelFiles;
+  });
+
   for (final model in [...AdaptiveModels.phase2Ids, 'mobilenetv3_large', 'efficientdet_lite0']) {
-    final spec = AdaptiveModels.lookup(model);
-    for (final precision in spec.precisions) {
+    for (final precision in const ['fp32', 'int8']) {
       testWidgets('$model $precision: Dart vs native pre-processing parity', (tester) async {
+        final spec = AdaptiveModels.lookup(model, modelFiles: modelFiles);
+        if (!spec.precisions.contains(precision)) {
+          // ignore: avoid_print
+          print('[PARITY] $model $precision skipped: not offered by the bundled protocol');
+          return;
+        }
         final encoding = spec.encodings[precision]!;
         final dartPre = VisionPreprocessor(size: spec.inputSize, encoding: encoding);
         final nativePre = VisionPreprocessor(size: spec.inputSize, encoding: encoding);

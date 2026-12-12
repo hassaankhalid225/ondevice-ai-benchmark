@@ -76,7 +76,8 @@ manifest, an opt-in `LITERT_OVERRIDE` block in `android/app/build.gradle`, and t
 | `lib/src/adaptive/knowledge_base.dart` | Knowledge: reads `assets/kb/knowledge_base.json` |
 | `lib/src/adaptive/vision_preprocess.dart` | Dart and native pre-processing paths, input encodings (float 0..1, float 0..255, int8, raw uint8) |
 | `lib/src/adaptive/adaptive_runner.dart` | Execute, injections, energy sampling, model hash and input-quantisation checks, schema 1.3 records |
-| `android/.../AdaptiveChannels.kt`, `StressService.kt` | native decode/resize, battery, library hash, background stressor |
+| `android/.../AdaptiveChannels.kt`, `StressService.kt` | native decode, battery, library hash, present cores; stressor as a foreground service with measured duty (ADR-0022) |
+| `android/.../DartLinearResize.kt` | native resize: exact port of the Dart `copyResize` linear (ADR-0021), checked by `android/app/src/test/.../DartLinearResizeTest.kt` (`./gradlew :app:testReleaseUnitTest`) and `test/adaptive/resize_parity_golden_test.dart` |
 
 ### Build (APK goes to a separate file so the Phase 1 benchmark APK is not overwritten)
 ```powershell

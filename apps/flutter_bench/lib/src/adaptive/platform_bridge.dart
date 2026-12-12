@@ -74,6 +74,21 @@ class PlatformBridge {
   static Future<void> startStress(int threads) => _ch.invokeMethod('startStress', {'threads': threads});
   static Future<void> stopStress() => _ch.invokeMethod('stopStress');
 
+  /// Delivered stressor dose (StressService status file, ADR-0022): mean CPU time / wall time per thread
+  /// since the stressor started, and the wall time; null before the first status write.
+  static Future<({double duty, int wallMs, int threads})?> stressStatus() async {
+    final m = await _ch.invokeMapMethod<String, dynamic>('stressStatus');
+    if (m == null) return null;
+    return (
+      duty: (m['duty'] as num).toDouble(),
+      wallMs: (m['wallMs'] as num).toInt(),
+      threads: (m['threads'] as num).toInt(),
+    );
+  }
+
+  /// CPU cores present on the device (`/sys/devices/system/cpu/present`), for the stressor dose (ADR-0022).
+  static Future<int> presentCores() async => await _ch.invokeMethod<int>('presentCores') ?? 1;
+
   /// All intent extras as a map (adaptive mode reads its own keys).
   static Future<Map<String, dynamic>> extras() async =>
       await _ch.invokeMapMethod<String, dynamic>('extras') ?? <String, dynamic>{};

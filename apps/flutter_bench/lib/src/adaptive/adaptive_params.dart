@@ -89,7 +89,13 @@ class AdaptiveParams {
   final int iterationsPerRun;
   final double? memoryCapMib;
   final double accuracyGuardPct;
+  /// Load stressor threads: a fixed count ([stressThreads]) or the rule [stressThreadsRule]
+  /// (`half_present_cores`, ADR-0022), resolved per device with `resolveStressThreads`.
   final int stressThreads;
+  final String? stressThreadsRule;
+
+  /// Heat preheat stressor threads (`factors.heat.preheat_threads`): a number or `all_present_cores` (ADR-0022).
+  final Object heatPreheatThreads;
   final int? bgWindowStart, bgWindowEnd;
   final int? threadDriftAt;
 
@@ -132,6 +138,8 @@ class AdaptiveParams {
     required this.memoryCapMib,
     required this.accuracyGuardPct,
     required this.stressThreads,
+    this.stressThreadsRule,
+    this.heatPreheatThreads = 'all_present_cores',
     required this.bgWindowStart,
     required this.bgWindowEnd,
     required this.threadDriftAt,
@@ -237,7 +245,9 @@ class AdaptiveParams {
       iterationsPerRun: iterations,
       memoryCapMib: p(constraints, 'memory_cap_mib').toDouble(),
       accuracyGuardPct: p(constraints, 'accuracy_guard_min_agreement_pct').toDouble(),
-      stressThreads: p(bg, 'stress_threads').toInt(),
+      stressThreads: (bg?['stress_threads'] is num ? bg!['stress_threads'] as num : devDefaults['stress_threads']!).toInt(),
+      stressThreadsRule: bg?['stress_threads'] is String ? bg!['stress_threads'] as String : null,
+      heatPreheatThreads: heat?['preheat_threads'] as Object? ?? 'all_present_cores',
       bgWindowStart: (window?['start_iteration'] as num?)?.toInt() ?? (dev ? iterations ~/ 3 : null),
       bgWindowEnd: (window?['end_iteration'] as num?)?.toInt() ?? (dev ? 2 * iterations ~/ 3 : null),
       threadDriftAt: (inj?['at_iteration'] as num?)?.toInt() ?? (dev ? iterations ~/ 3 : null),

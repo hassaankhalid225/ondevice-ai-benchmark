@@ -49,6 +49,17 @@ void main() {
       expect(spec.sha256['int8'], 'abc');
     });
 
+    test('a variant missing from model_files (deferred, ADR-0022) is not offered', () {
+      final cls = AdaptiveModels.lookup('mobilenetv3_large_imagenet', modelFiles: {
+        'mobilenetv3_large_imagenet': {
+          'fp32': {'file': 'assets/models-phase2/mobilenetv3_large_imagenet_fp32.tflite', 'sha256': null},
+        },
+      });
+      expect(cls.precisions, ['fp32']);
+      expect(cls.sha256.keys, ['fp32']);
+      expect(() => cls.fileFor('int8'), throwsArgumentError);
+    });
+
     test('Phase 1 stand-ins keep their Phase 1 inputs and encodings', () {
       final s = AdaptiveModels.lookup('mobilenetv3_large');
       expect(s.phase, 1);

@@ -83,3 +83,15 @@ follow by the end of December 2026, so these must be fixed now, before any campa
   be checked before an APK with these files is published.
 - Updated: protocol 2.0.0 draft (TBDs 33 → 22, of which 2 for RQ1), app guard and preheat, benchkit runner order and
   start gate, `rq1-pilot-bounds`, EXP-003 §10, paper evaluation section (AI-draft).
+
+## Amendments
+- **2026-12-12 (ADR-0021, ADR-0022), after the Smart 7 dev test.**
+  - Item 1: the MobileNetV3 int8 variant is **deferred** (XNNPACK prepare failure and a wrong top-1 with TensorFlow
+    2.21). It is not exported, bundled or required for RQ1. Classification in RQ1 stays fp32, as item 3 already said.
+  - Item 6: load = **half of the present cores** per device (`half_present_cores`), not 4 threads everywhere. The
+    "8 cores on every registered device" premise was wrong: the Smart 7 has 4 cores. The stressor runs as a foreground
+    service, and its delivered duty is logged.
+  - Item 7: the rule is unchanged; the preheat now burns every present core and logs progress every 60 s. Open: a
+    per-device battery-temperature target if the Smart 7's thermal status never moves (ADR-0022 item 4).
+  - Item 3 (pre-processing paths): the native path's resize is now an exact port of the Dart resize (ADR-0021),
+    because the old Skia resize made the two paths give different tensors and different answers.

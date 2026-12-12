@@ -110,11 +110,13 @@ factors:
     target_thermal_status: moderate             # API >= 29 (PowerManager thermal status)
     target_battery_temp_c: null                 # TBD until the dev re-test: battery temperature reached after 600 s of preheat on the Hot 8, rounded down to 1 C (ADR-0019 rule); API < 29 only
     preheat_max_seconds: 900
+    preheat_threads: all_present_cores          # ADR-0022: every core in /sys/devices/system/cpu/present (was max(stress_threads, 4))
     reheat_between_sessions: true
   load:
     source: U3
     method: stress_process                      # CPU stressor in a separate app process (:stress), fixed thread count
-    stress_threads: 4                           # half of the 8 cores of every registered device (ADR-0019)
+    stress_threads: half_present_cores          # ADR-0022 (amends ADR-0019 item 6): max(1, present cores / 2): 4 on the 8-core Hot 8, 2 on the 4-core Smart 7
+    runs_as: foreground_service                 # ADR-0022: the :stress process runs a foreground service; delivered duty logged in the injection detail
   onset:
     rq1: { at_measure_iteration: 0 }            # factors active for the whole measure phase (steady-state effect)
     rq2_rq3: { at_iteration: null }             # TBD: onset inside an evaluation run (ground truth for detection delay)

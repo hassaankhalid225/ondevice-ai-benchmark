@@ -207,9 +207,16 @@ class AdaptiveRunner {
     List<String>? lastSources; // latest attribution, carried into a drift-triggered adaptation_event
 
     // ---------------------------------------------------------------- scenario setup
+    // Stressor doses per device (ADR-0022): load = half the present cores (protocol rule), heat = all of them.
+    final cores = (factors.load || factors.heat) ? await PlatformBridge.presentCores() : 0;
+    final loadThreads = resolveStressThreads(params.stressThreadsRule ?? params.stressThreads,
+        presentCores: cores, fallback: params.stressThreads);
+    final loadDose = params.stressThreadsRule == null
+        ? '$loadThreads threads'
+        : '$loadThreads threads (${params.stressThreadsRule}, $cores cores present)';
     String? preheatDetail;
     if (factors.heat) {
-      preheatDetail = await _preheat();
+      preheatDetail = await _preheat(cores);
     } else {
       await _waitCool();
     }
@@ -225,7 +232,7 @@ class AdaptiveRunner {
       if (factors.drift) 'drift': {'type': 'thread_default', 'active': false, 'at_iteration': driftAt, 'detail': null},
       if (factors.heat) 'heat': {'type': 'thermal', 'active': true, 'at_iteration': 0, 'detail': preheatDetail},
       if (factors.load)
-        'load': {'type': 'background_load', 'active': false, 'at_iteration': loadStart, 'detail': '${params.stressThreads} threads'},
+        'load': {'type': 'background_load', 'active': false, 'at_iteration': loadStart, 'detail': loadDose},
     };
 
     // ---------------------------------------------------------------- build initial interpreter
@@ -308,11 +315,17 @@ class AdaptiveRunner {
         final loadInj = injections['load'];
         if (loadInj != null) {
           if (i == loadStart) {
-            await PlatformBridge.startStress(params.stressThreads);
+            await PlatformBridge.startStress(loadThreads);
             loadInj['active'] = true;
           } else if (i == loadEnd) {
             await PlatformBridge.stopStress();
             loadInj['active'] = false;
+          } else if (loadInj['active'] == true && i % params.bgCpuEveryN == 0) {
+            // Delivered dose, measured by the stressor itself (ground truth only; the loop never sees it).
+            final st = await PlatformBridge.stressStatus();
+            if (st != null) {
+              loadInj['detail'] = '$loadDose, duty ${st.duty.toStringAsFixed(2)} over ${(st.wallMs / 1000).round()} s';
+            }
           }
         }
 
@@ -662,26 +675,33 @@ class AdaptiveRunner {
   /// always "none" there, dev test 2026-12-02): battery temperature >= `target_battery_temp_c`; while that is
   /// TBD (dev runs) the burn runs the full `preheat_max_seconds`. Returns the injection detail: how the preheat
   /// ended and the battery temperature every 60 s (`curve`), from which the API < 29 target is fixed.
-  Future<String> _preheat() async {
+  Future<String> _preheat(int cores) async {
     final api = await SystemMetrics.getApiLevel();
     final useStatus = api >= 29;
     final target = params.heatTargetBatteryTempC;
     final t0 = (await PlatformBridge.battery()).tempC;
     final curve = <String>['0:${t0 ?? 'na'}'];
-    await PlatformBridge.startStress(math.max(params.stressThreads, 4));
+    final threads = resolveStressThreads(params.heatPreheatThreads,
+        presentCores: cores, fallback: math.max(params.stressThreads, 4));
+    await PlatformBridge.startStress(threads);
     final sw = Stopwatch()..start();
     var ended = 'timeout';
     var nextMark = 60;
+    var status = 'none';
     while (sw.elapsed.inSeconds < params.preheatMaxSeconds) {
       final temp = (await PlatformBridge.battery()).tempC;
+      if (useStatus) status = await SystemMetrics.getThermalStatus();
       if (sw.elapsed.inSeconds >= nextMark) {
         curve.add('${sw.elapsed.inSeconds}:${temp ?? 'na'}');
         nextMark += 60;
+        // Progress line every 60 s: the runner (benchkit) sees the app alive during a long silent preheat.
+        final st = await PlatformBridge.stressStatus();
+        onLog?.call('[PREHEAT] ${sw.elapsed.inSeconds} s battery ${temp ?? 'na'} C thermal $status '
+            'duty ${st?.duty.toStringAsFixed(2) ?? 'na'}');
       }
       if (useStatus) {
-        final t = await SystemMetrics.getThermalStatus();
-        if (thermalAtOrAbove(t, params.heatTargetThermalStatus)) {
-          ended = t;
+        if (thermalAtOrAbove(status, params.heatTargetThermalStatus)) {
+          ended = status;
           break;
         }
       } else if (target != null && temp != null && temp >= target) {
@@ -690,10 +710,11 @@ class AdaptiveRunner {
       }
       await Future<void>.delayed(const Duration(seconds: 5));
     }
+    final dose = await PlatformBridge.stressStatus();
     await PlatformBridge.stopStress();
     final t1 = (await PlatformBridge.battery()).tempC;
     return 'preheated ${sw.elapsed.inSeconds} s, ended: $ended, api $api, battery ${t0 ?? 'na'} -> ${t1 ?? 'na'} C, '
-        'curve ${curve.join(' ')}';
+        'threads $threads of $cores cores, duty ${dose?.duty.toStringAsFixed(2) ?? 'na'}, curve ${curve.join(' ')}';
   }
 }
 

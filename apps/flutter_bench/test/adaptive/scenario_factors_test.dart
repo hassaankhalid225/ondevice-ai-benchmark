@@ -146,6 +146,25 @@ void main() {
       expect(thermalAtOrAbove('unknown', 'moderate'), isFalse);
     });
 
+    test('stressor dose rules (ADR-0022)', () {
+      final rule = AdaptiveParams.fromProtocol({
+        'version': '2.0.0',
+        'factors': {
+          'load': {'stress_threads': 'half_present_cores'},
+          'heat': {'preheat_threads': 'all_present_cores'},
+        },
+      }, dev: true);
+      expect(rule.stressThreadsRule, 'half_present_cores');
+      expect(rule.heatPreheatThreads, 'all_present_cores');
+      expect(resolveStressThreads(rule.stressThreadsRule, presentCores: 8, fallback: 2), 4); // Hot 8
+      expect(resolveStressThreads(rule.stressThreadsRule, presentCores: 4, fallback: 2), 2); // Smart 7
+      expect(resolveStressThreads('half_present_cores', presentCores: 1, fallback: 2), 1);
+      expect(resolveStressThreads(rule.heatPreheatThreads, presentCores: 4, fallback: 2), 4);
+      expect(resolveStressThreads(3, presentCores: 8, fallback: 2), 3);
+      expect(resolveStressThreads(null, presentCores: 8, fallback: 2), 2);
+      expect(() => resolveStressThreads('twice_the_cores', presentCores: 8, fallback: 2), throwsArgumentError);
+    });
+
     test('1.0.0 layout still parses (fallback)', () {
       final old = <String, dynamic>{
         'version': '1.0.0',

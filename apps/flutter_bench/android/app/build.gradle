@@ -56,6 +56,11 @@ flutter {
     source '../..'
 }
 
+dependencies {
+    // JVM unit test of the native resize port (DartLinearResizeTest, ADR-0021); not packaged in the APK.
+    testImplementation 'junit:junit:4.13.2'
+}
+
 // Phase 2 drift injection (ADR-0013, runtime_version): only when the environment variable
 // LITERT_OVERRIDE is set (e.g. LITERT_OVERRIDE=1.x.y) is the LiteRT version that tflite_flutter
 // resolves (1.4.0) forced to another release. Unset = normal build, identical dependency graph.
