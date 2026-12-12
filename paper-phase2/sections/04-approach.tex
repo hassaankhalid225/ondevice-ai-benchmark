@@ -26,8 +26,11 @@ inferences only, so it never enters the timed region of an inference.
 % AI-draft
 A configuration is a tuple of delegate (CPU via XNNPACK, GPU, NNAPI where the binding exposes it),
 CPU threads $\in\{1,2,4\}$, precision $\in\{\text{FP32},\text{INT8}\}$ and pre-processing path
-$\in\{\text{Dart},\text{native}\}$ (vision models). The native path calls the platform image decoder and
-bilinear scaling through a platform channel with the same algorithm as the native benchmark app.
+$\in\{\text{Dart},\text{native}\}$ (vision models). The native path decodes the JPEG with the platform decoder
+through a platform channel and resizes with a Kotlin port of the Dart bilinear resize, so both paths compute the same
+pixels from the same decoded image and differ only in the decoder and the channel cost. The platform's own scaler
+samples at pixel centres and gave different tensors and different answers for 11 to 22 of 50 test images in a dev
+test (ADR-0021).
 Changing only the pre-processing path swaps a function; any other change rebuilds the interpreter.
 INT8 is allowed only when its outputs agree with FP32 on the calibration inputs above a pre-registered
 threshold (accuracy guard). \todo{State the threshold from the frozen protocol.}
