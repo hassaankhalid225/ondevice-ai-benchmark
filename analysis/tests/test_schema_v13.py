@@ -160,7 +160,9 @@ def test_export_protocol_carries_model_files_and_guard_scope() -> None:
     det = files["efficientdet_lite0_coco"]["int8"]
     assert det == {"file": "assets/models-phase2/efficientdet_lite0_coco_int8.tflite",
                    "sha256": "2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b"}
-    assert set(files["mobilenetv3_large_imagenet"]) == {"fp32", "int8"}
+    # int8 classifier is `status: deferred` (ADR-0022): not offered, so never a TBD for the guard
+    assert set(files["mobilenetv3_large_imagenet"]) == {"fp32"}
     tbd = unresolved_for(proto, "factorial")
+    assert not any("mobilenetv3_large_imagenet.int8" in t for t in tbd)
     if files["mobilenetv3_large_imagenet"]["fp32"]["sha256"] is None:
         assert "model_files.mobilenetv3_large_imagenet.fp32.sha256" in tbd

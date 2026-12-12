@@ -64,6 +64,9 @@ def stage_models(manifest: Path, src: Path, dest: Path, lock: dict[str, str]) ->
     dest.mkdir(parents=True, exist_ok=True)
     for m in doc.get("models") or []:
         for prec, v in (m.get("variants") or {}).items():
+            if v.get("status") == "deferred":  # ADR-0022: on record, not bundled
+                print(f"  {m['id']} {prec}: deferred (ADR-0022), not staged")
+                continue
             name, expected = v["file"], v.get("sha256")
             f = src / name
             if not f.exists():

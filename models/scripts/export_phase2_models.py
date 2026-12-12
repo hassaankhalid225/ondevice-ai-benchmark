@@ -3,11 +3,14 @@
 * ``efficientdet_lite0_coco``: the official EfficientDet-Lite0 detector (int8, NMS inside the graph), downloaded
   as published. Two official sources serve the same bytes (``models/manifest-phase2.yaml``).
 * ``mobilenetv3_large_imagenet``: Keras MobileNetV3-Large with the official ImageNet weights file, converted to
-  LiteRT fp32 and full-integer int8. The int8 calibration uses the COCO calibration images selected by
-  ``fetch_coco_inputs.py`` (disjoint from the 50 evaluation inputs).
+  LiteRT fp32. The full-integer int8 variant is deferred (ADR-0022: with TensorFlow 2.21 it fails XNNPACK prepare
+  and mislabels the sanity image); it is exported only with ``--int8``, for RQ3 experiments, never for the RQ1
+  campaign. Its calibration uses the COCO calibration images selected by ``fetch_coco_inputs.py`` (disjoint from
+  the 50 evaluation inputs).
 
 Usage (from the repo root; TensorFlow needed only for MobileNetV3):
-    python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir <dir with calibration jpgs>
+    python models/scripts/export_phase2_models.py --out models/phase2
+    python models/scripts/export_phase2_models.py --out models/phase2 --int8 --calibration-dir <calibration jpgs>
 Writes the model files (git-ignored) and ``models/phase2/export-lock.json`` with the SHA-256, size and tool versions
 of every file. Copy those hashes into ``models/manifest-phase2.yaml``. Converter output can differ between TensorFlow
 versions, so the lock records the version used.
@@ -146,10 +149,14 @@ def input_quantization(model_path: Path) -> list[float] | None:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", type=Path, default=Path("models/phase2"))
+    ap.add_argument("--int8", action="store_true",
+                    help="also export the deferred int8 classifier (ADR-0022; RQ3 experiments only, needs --calibration-dir)")
     ap.add_argument("--calibration-dir", type=Path, default=None,
-                    help="COCO calibration images (fetch_coco_inputs.py); without it no int8 classifier is exported")
+                    help="COCO calibration images (fetch_coco_inputs.py); used only with --int8")
     ap.add_argument("--skip-mobilenet", action="store_true", help="only fetch and verify the detector")
     a = ap.parse_args(argv)
+    if a.int8 and a.calibration_dir is None:
+        ap.error("--int8 needs --calibration-dir")
     a.out.mkdir(parents=True, exist_ok=True)
     cache = a.out / "_downloads"
     cache.mkdir(exist_ok=True)
@@ -165,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
         image = fetch(SANITY_IMAGE_URL, cache / "grace_hopper.jpg", SANITY_IMAGE_SHA256)
         labels = fetch(LABELS_URL, cache / "ImageNetLabels.txt", None).read_text(encoding="utf-8").splitlines()
         lock["tensorflow"] = tf.__version__
-        for prec, path in export_mobilenetv3(a.out, weights, a.calibration_dir).items():
+        for prec, path in export_mobilenetv3(a.out, weights, a.calibration_dir if a.int8 else None).items():
             label, score = top1(path, image, labels)
             if label != "military uniform":
                 raise SystemExit(f"sanity check failed for {path.name}: top-1 {label!r} ({score:.3f})")

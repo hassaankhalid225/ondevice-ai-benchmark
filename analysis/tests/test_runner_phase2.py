@@ -184,3 +184,29 @@ def test_battery_temp_parses_dumpsys(monkeypatch):
         stdout = "Current Battery Service state:\n  level: 77\n  temperature: 285\n  technology: Li-poly\n"
     monkeypatch.setattr(rp, "run_adb", lambda *a, **k: R())
     assert rp.battery_temp_c("s") == 28.5
+
+
+def test_heat_cells_wait_longer_than_the_preheat_cap():
+    """Dev test 2026-12-12: the 900 s idle timeout equalled the 900 s preheat cap and killed heat cells."""
+    assert rp.heat_idle_timeout_s({"factors": {"heat": {"preheat_max_seconds": 900}}}) == 1200
+    assert rp.heat_idle_timeout_s({"factors": {"heat": {"preheat_max_seconds": 300}}}) == 900  # floor
+    assert rp.heat_idle_timeout_s({}) == 1200
+    proto_cap = rp.load_adaptive_protocol()["factors"]["heat"]["preheat_max_seconds"]
+    assert rp.heat_idle_timeout_s(rp.load_adaptive_protocol()) > proto_cap
+
+
+def test_is_powered_reads_dumpsys_battery():
+    unplugged = "Current Battery Service state:\n  AC powered: false\n  USB powered: false\n  Wireless powered: false\n"
+    assert not rp.is_powered(unplugged)
+    assert rp.is_powered(unplugged.replace("AC powered: false", "AC powered: true"))
+    assert rp.is_powered(unplugged.replace("USB powered: false", "USB powered: true"))
+
+
+def test_check_powered_refuses_campaign_but_not_dev(monkeypatch):
+    class R:
+        stdout = "  AC powered: false\n  USB powered: false\n  Wireless powered: false\n"
+
+    monkeypatch.setattr(rp, "run_adb", lambda *a, **k: R())
+    assert rp.check_powered(None, required=False) is False
+    with pytest.raises(RuntimeError, match="not charging"):
+        rp.check_powered(None, required=True)

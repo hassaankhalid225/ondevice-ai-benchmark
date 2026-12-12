@@ -281,6 +281,57 @@ def validate_paths(paths: list[Path]) -> int:
     return bad
 
 
+def heat_idle_timeout_s(proto: dict, *, margin_s: float = 300.0, floor_s: float = 900.0) -> float:
+    """Idle timeout for a heat cell: the preheat cap plus a margin (dev test 2026-12-12: the old fixed 900 s equalled
+    the 900 s cap, so the runner gave up on silent preheats and force-stopped them). APKs since ADR-0022 also log a
+    ``[PREHEAT]`` line every 60 s, so this only matters for a hung preheat."""
+    heat = ((proto.get("factors") or {}).get("heat") or {})
+    return max(floor_s, float(heat.get("preheat_max_seconds") or 900) + margin_s)
+
+
+def is_powered(battery_dump: str) -> bool:
+    """True if ``dumpsys battery`` reports an AC, USB or wireless power source."""
+    return any(f"{src} powered: true" in battery_dump for src in ("AC", "USB", "Wireless"))
+
+
+def check_powered(serial: str | None, *, required: bool) -> bool:
+    """Protocol ``rq1/evaluation.device_charging: true``: latency runs are plugged in. A campaign session refuses to
+    start unplugged; a dev session only warns (dev test 2026-12-12 ran unplugged and the phone slept)."""
+    dump = run_adb(["shell", "dumpsys", "battery"], device_serial=serial, check=False).stdout
+    powered = is_powered(dump)
+    if not powered:
+        msg = "Phone is not charging; the protocol requires latency runs plugged in (device_charging: true)."
+        if required:
+            raise RuntimeError(msg + " Plug in the charger (wireless ADB still works), then rerun.")
+        print(f"[WARN] {msg} Dev run continues; note it in the EXP-003 log.")
+    return powered
+
+
+class KeepAwake:
+    """Session-scoped screen settings, restored afterwards: stay awake while plugged in and a long screen timeout,
+    so the phone does not lock between cells (the app itself keeps the screen on only while it is in front)."""
+
+    def __init__(self, serial: str | None, *, timeout_ms: int = 2 * 3600 * 1000) -> None:
+        self.serial, self.timeout_ms = serial, timeout_ms
+        self.saved: dict[str, str] = {}
+
+    def _get(self, ns: str, key: str) -> str:
+        return run_adb(["shell", "settings", "get", ns, key], device_serial=self.serial, check=False).stdout.strip()
+
+    def __enter__(self) -> None:
+        self.saved = {"system/screen_off_timeout": self._get("system", "screen_off_timeout"),
+                      "global/stay_on_while_plugged_in": self._get("global", "stay_on_while_plugged_in")}
+        run_adb(["shell", "settings", "put", "system", "screen_off_timeout", str(self.timeout_ms)],
+                device_serial=self.serial, check=False)
+        run_adb(["shell", "svc", "power", "stayon", "true"], device_serial=self.serial, check=False)
+
+    def __exit__(self, *exc: object) -> None:
+        for key, value in self.saved.items():
+            if value and value != "null":
+                ns, name = key.split("/")
+                run_adb(["shell", "settings", "put", ns, name, value], device_serial=self.serial, check=False)
+
+
 def screen_state(power_dump: str, window_dump: str) -> tuple[bool, bool]:
     """(awake, locked) from ``dumpsys power`` and ``dumpsys window`` output."""
     awake = "mWakefulness=Awake" in power_dump
@@ -318,6 +369,8 @@ def write_order_log(device_id: str, session: int, mode: str, cells: list[Cell], 
     ORDER_LOG_DIR.mkdir(parents=True, exist_ok=True)
     tag = "dev" if dev else "EXP-003"
     path = ORDER_LOG_DIR / f"{tag}_{device_id}_{mode}_s{session:02d}_order.txt"
+    if path.exists():  # a rerun keeps the earlier order log (dev test 2026-12-12 overwrote it)
+        path = path.with_name(f"{path.stem}_{time.strftime('%Y%m%dT%H%M%S')}{path.suffix}")
     path.write_text("".join(f"{i + 1}\t{c.label}\n" for i, c in enumerate(cells)), encoding="utf-8")
     return path
 
@@ -368,6 +421,14 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
     preflight_check(serial)
     if install:
         install_adaptive(serial)
+    charging_required = bool((proto.get("rq1" if mode == "factorial" else "evaluation") or {}).get("device_charging"))
+    with KeepAwake(serial):
+        return _run_cells(cells, proto, device_id, session, serial, mode=mode, dev=dev, gate=gate,
+                          cooldown=cooldown, charging_required=charging_required)
+
+
+def _run_cells(cells: list[Cell], proto: dict, device_id: str, session: int, serial: str | None, *, mode: str,
+               dev: bool, gate: dict, cooldown: float, charging_required: bool) -> int:
     failed = 0
     new_files: list[Path] = []
     for i, cell in enumerate(cells, 1):
@@ -378,10 +439,11 @@ def run_phase2_session(device_id: str, session: int, *, mode: str, models: list[
                                         max_wait_s=float(gate.get("max_wait_seconds", 1800)))
             print(f"[GATE] battery {t if t is not None else 'n/a'} C after {waited:.0f} s")
         ensure_awake_unlocked(serial)
+        check_powered(serial, required=charging_required and not dev)
         run_adb(["shell", "am", "force-stop", FLUTTER_PKG], device_serial=serial, check=False)
         run_adb(["logcat", "-c"], device_serial=serial, check=False)
         run_adb(launch_args(cell, session, dev=dev), device_serial=serial)
-        state = wait_for_end(serial)
+        state = wait_for_end(serial, idle_timeout_s=heat_idle_timeout_s(proto) if is_heat(cell) else 900.0)
         if state != "done":
             failed += 1
             print(f"[WARN] {cell.label} ended with state={state}; note it in the EXP-003 log.")

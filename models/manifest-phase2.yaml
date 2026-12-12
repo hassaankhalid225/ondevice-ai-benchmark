@@ -1,6 +1,7 @@
 # Phase 2 model registry (ADR-0016, ADR-0019). Official pretrained models only; binaries are not committed.
 # models/manifest.yaml (Phase 1 stubs) is part of the Phase 1 freeze and is not changed.
 # Never change an entry silently: a new file means a new id or variant, plus an ADR.
+# `status: deferred` (ADR-0022) = the variant is kept on record but is not exported, staged, bundled or required.
 #
 # Reproduce: python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration
 # The script downloads, checks every SHA-256 below that is fixed, converts MobileNetV3, runs the sanity check and writes
@@ -19,12 +20,14 @@ models:
       fp32:
         file: mobilenetv3_large_imagenet_fp32.tflite
         conversion: "tf.lite.TFLiteConverter.from_keras_model, no optimizations"
-        sha256: null          # author's export (TODO); a container export with TensorFlow 2.22.0 / Python 3.13 gave 647b1be1cfc5c895f95f5f874db09cb9fd2790bdda43b8efdc8dfb0417f7cb4f, 21,961,836 B
+        sha256: null          # author's export-lock (TODO). Container export, TensorFlow 2.22.0 / Python 3.13: 647b1be1cfc5c895f95f5f874db09cb9fd2790bdda43b8efdc8dfb0417f7cb4f, 21,961,836 B. Author's PC, TensorFlow 2.21.0 / Python 3.11.9 (2026-12-12, run that stopped at the int8 check, no lock): 9bda1028212024bad5216472818ea9634f9389d06e1701cecbb1e3d96d95eb94, 21,954,056 B, top-1 'military uniform' 0.8619. Fill only from a written export-lock.json.
         sanity: "top-1 'military uniform' (p = 0.862) on the TensorFlow example image grace_hopper.jpg (container export, 2026-12-09)"
       int8:
+        status: deferred      # ADR-0022: not exported, staged or required until RQ3 decides how to quantise it
         file: mobilenetv3_large_imagenet_int8.tflite
         conversion: "full-integer post-training quantization (TFLITE_BUILTINS_INT8, uint8 input/output), representative set = the 100 COCO calibration images"
-        sha256: null          # TODO: needs the COCO calibration images (author's PC)
+        sha256: null
+        finding: "2026-12-12, author's PC, TensorFlow 2.21.0: XNNPACK fails to prepare node 130; without delegates top-1 'Windsor tie' (0.203) instead of 'military uniform' (EXP-003 §10.3)"
     source: "Keras Applications MobileNetV3Large (Howard et al. 2019) with the official ImageNet weights file"
     license: "Apache-2.0 (Keras Applications; TODO verify the weights file licence statement before publishing the APK)"
     paper: howard2019searching

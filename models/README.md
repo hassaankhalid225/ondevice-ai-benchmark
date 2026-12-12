@@ -35,6 +35,6 @@ Phase 2 uses official pretrained models and real COCO images; the Phase 1 stubs 
 - Inputs: `python models/scripts/fetch_coco_inputs.py` selects 50 evaluation + 100 calibration images by the fixed
   rule, writes them to `assets/inputs-phase2/` (git-ignored) and the committed manifest `inputs-phase2.yaml`
   (COCO id, URLs, licence, SHA-256). `--verify` re-checks the bytes later.
-- Models: `python models/scripts/export_phase2_models.py --out models/phase2 --calibration-dir assets/inputs-phase2/calibration`
+- Models: `python models/scripts/export_phase2_models.py --out models/phase2` (fp32 classifier + detector; the int8 classifier is deferred, ADR-0022, and is built only with `--int8 --calibration-dir assets/inputs-phase2/calibration`)
   downloads and checks EfficientDet-Lite0, converts MobileNetV3-Large (fp32 and int8), runs a sanity check and
   writes `models/phase2/export-lock.json`; copy its hashes into `manifest-phase2.yaml`.

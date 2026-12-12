@@ -57,13 +57,15 @@ def model_files(manifest_path: Path = PHASE2_MODEL_MANIFEST_PATH) -> dict[str, d
     """``{model_id: {precision: {"file": asset path, "sha256": hash or None}}}`` from models/manifest-phase2.yaml.
 
     A ``None`` hash (not yet copied from the author's export lock) is a TBD value: the app's campaign guard
-    refuses runs that need it, dev runs log the measured hash instead (ADR-0019)."""
+    refuses runs that need it, dev runs log the measured hash instead (ADR-0019). A variant with
+    ``status: deferred`` is left out: the app then has no such precision for that model (ADR-0022)."""
     doc = yaml.safe_load(Path(manifest_path).read_text(encoding="utf-8")) or {}
     out: dict[str, dict[str, dict]] = {}
     for m in doc.get("models") or []:
         out[m["id"]] = {
             prec: {"file": f"{APP_MODEL_DIR}/{v['file']}", "sha256": v.get("sha256")}
             for prec, v in (m.get("variants") or {}).items()
+            if v.get("status") != "deferred"
         }
     return out
 
