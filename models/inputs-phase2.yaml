@@ -1,0 +1,2417 @@
+# Phase 2 inputs (ADR-0019). Generated; do not edit by hand.
+generated_by: models/scripts/fetch_coco_inputs.py
+generated_on: '2026-12-12'
+source:
+  dataset: COCO 2017 val
+  annotations: annotations/instances_val2017.json
+  annotations_sha256: e8c7f7908f1d7278341fae127d0da654f102f11bd7b21d8aeefa635b8c810b6f
+  annotations_licence: CC BY 4.0 (COCO Consortium)
+  images_note: COCO does not own the image copyright; each image keeps its own Flickr licence below
+selection_rule: COCO val2017 images in ascending id order with licence id in {4,5,7,8}, >= 1 annotation with iscrowd=0, a
+  3-channel RGB JPEG and no EXIF orientation other than 1; the first 50 are the evaluation inputs, the next 100 the int8 calibration
+  set (ADR-0019)
+counts:
+  eval: 50
+  calibration: 100
+skipped_by_rule_4: []
+images:
+- split: eval
+  index: 0
+  asset: input_00.jpg
+  coco_id: 285
+  file_name: 000000000285.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000000285.jpg
+  flickr_url: http://farm8.staticflickr.com/7434/9138147604_c6225224b8_z.jpg
+  width: 586
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 335861
+  sha256: f3a2974ce3686332609124c70e3e6a2e3aca43fccf1cd1bd7c5c03820977f57d
+- split: eval
+  index: 1
+  asset: input_01.jpg
+  coco_id: 785
+  file_name: 000000000785.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000000785.jpg
+  flickr_url: http://farm8.staticflickr.com/7015/6795644157_f019453ae7_z.jpg
+  width: 640
+  height: 425
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 133674
+  sha256: 83981537a7baeafbeb9c8cb67b3484dc26433f574b3685d021fa537e277e4726
+- split: eval
+  index: 2
+  asset: input_02.jpg
+  coco_id: 872
+  file_name: 000000000872.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000000872.jpg
+  flickr_url: http://farm9.staticflickr.com/8447/7805810128_605424213d_z.jpg
+  width: 621
+  height: 640
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 317669
+  sha256: c2aa138ee3a59b057a7ba6fc5a6a18e62af531aa7dab78a7bfd33c1cd7e55eb6
+- split: eval
+  index: 3
+  asset: input_03.jpg
+  coco_id: 885
+  file_name: 000000000885.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000000885.jpg
+  flickr_url: http://farm4.staticflickr.com/3715/9639200419_ee41490b2a_z.jpg
+  width: 640
+  height: 427
+  n_objects: 9
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 111441
+  sha256: 1c67b783f78b18ddb5dd20aaba4d4aacaf98e5277051688a96da096afa9cdf1f
+- split: eval
+  index: 4
+  asset: input_04.jpg
+  coco_id: 1000
+  file_name: 000000001000.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000001000.jpg
+  flickr_url: http://farm5.staticflickr.com/4115/4906536419_6113bd7de4_z.jpg
+  width: 640
+  height: 480
+  n_objects: 17
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 321136
+  sha256: 24bb77a31928404e45a0454b06f6a0bd54a8db103590c9d7917288a1e0269f05
+- split: eval
+  index: 5
+  asset: input_05.jpg
+  coco_id: 1268
+  file_name: 000000001268.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000001268.jpg
+  flickr_url: http://farm6.staticflickr.com/5454/9413846304_881d5e5c3b_z.jpg
+  width: 640
+  height: 427
+  n_objects: 11
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 180751
+  sha256: 8e85a2e71ee512fe748a3a3be9bb40b8591e8c501c0f3896efcb5be5999ec236
+- split: eval
+  index: 6
+  asset: input_06.jpg
+  coco_id: 1296
+  file_name: 000000001296.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000001296.jpg
+  flickr_url: http://farm5.staticflickr.com/4010/4690487654_90536a4a16_z.jpg
+  width: 427
+  height: 640
+  n_objects: 4
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 204829
+  sha256: 34a98da7c11bc8811e6eec445145bb16f3d5f4338945ba116edcc1fe554d181b
+- split: eval
+  index: 7
+  asset: input_07.jpg
+  coco_id: 1993
+  file_name: 000000001993.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000001993.jpg
+  flickr_url: http://farm4.staticflickr.com/3413/3223600591_25cb6f12c6_z.jpg
+  width: 640
+  height: 419
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 110450
+  sha256: 039f3bfb862023bde7f835a36c32d8f59a3e66488863c2a47b7b746e78c44186
+- split: eval
+  index: 8
+  asset: input_08.jpg
+  coco_id: 2149
+  file_name: 000000002149.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000002149.jpg
+  flickr_url: http://farm4.staticflickr.com/3598/3330055100_17454411a4_z.jpg
+  width: 640
+  height: 427
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 52707
+  sha256: 3ef0da375244c3fdbb45bcfe5689e8e46fb616c00250f9dce6aa34d301801ac5
+- split: eval
+  index: 9
+  asset: input_09.jpg
+  coco_id: 2153
+  file_name: 000000002153.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000002153.jpg
+  flickr_url: http://farm3.staticflickr.com/2220/2535221304_39d9542f76_z.jpg
+  width: 640
+  height: 480
+  n_objects: 5
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 136034
+  sha256: 8795ff243cf20405bd442631d5d1cb7e60665dd459c8d57f5764333808dd49fd
+- split: eval
+  index: 10
+  asset: input_10.jpg
+  coco_id: 2473
+  file_name: 000000002473.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000002473.jpg
+  flickr_url: http://farm5.staticflickr.com/4027/4377710907_7b97c2464d_z.jpg
+  width: 640
+  height: 427
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 95783
+  sha256: 2f1bfa7634a64f7999ba5488ec904ad1f85bbc63d0fe4b9fe35f52abbf8c5f4f
+- split: eval
+  index: 11
+  asset: input_11.jpg
+  coco_id: 2592
+  file_name: 000000002592.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000002592.jpg
+  flickr_url: http://farm4.staticflickr.com/3271/2864950455_3f5b5086da_z.jpg
+  width: 640
+  height: 366
+  n_objects: 3
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 103017
+  sha256: ffa3d472d44184b1f48878f7b097189723e57a24f36c44c29e4bc561110fbf41
+- split: eval
+  index: 12
+  asset: input_12.jpg
+  coco_id: 3501
+  file_name: 000000003501.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000003501.jpg
+  flickr_url: http://farm8.staticflickr.com/7179/7077469199_84f6efe841_z.jpg
+  width: 612
+  height: 612
+  n_objects: 3
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 150713
+  sha256: 9615e4dc9099e860748ce3f839ed077fa6a1fa39a10b909c00600bf4e2b3f392
+- split: eval
+  index: 13
+  asset: input_13.jpg
+  coco_id: 3553
+  file_name: 000000003553.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000003553.jpg
+  flickr_url: http://farm4.staticflickr.com/3433/3863384254_02e869d699_z.jpg
+  width: 640
+  height: 427
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 148040
+  sha256: 4286197d2b6fc18809a37a4ef3035109509fcf52782fb83894835faaa5743bea
+- split: eval
+  index: 14
+  asset: input_14.jpg
+  coco_id: 5001
+  file_name: 000000005001.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000005001.jpg
+  flickr_url: http://farm6.staticflickr.com/5298/5457068434_0929d78491_z.jpg
+  width: 640
+  height: 480
+  n_objects: 17
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 211700
+  sha256: 99600c56dc25c72dc1cc1d1f2b09aa33b97142560b54d034fa83a38fcf3c5b0f
+- split: eval
+  index: 15
+  asset: input_15.jpg
+  coco_id: 6012
+  file_name: 000000006012.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000006012.jpg
+  flickr_url: http://farm5.staticflickr.com/4030/4281955635_f02ce45926_z.jpg
+  width: 640
+  height: 531
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 166135
+  sha256: 7cd0d627b15c09f373aa613d013fb2d8ae6bd20bcce0d98aa31b963e6bcca495
+- split: eval
+  index: 16
+  asset: input_16.jpg
+  coco_id: 6723
+  file_name: 000000006723.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000006723.jpg
+  flickr_url: http://farm5.staticflickr.com/4009/4575950642_c74342b147_z.jpg
+  width: 640
+  height: 361
+  n_objects: 6
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 200461
+  sha256: 1d3ba71e9002721a2bc18791f3c86578d6de38fb61640803657276d53e73663f
+- split: eval
+  index: 17
+  asset: input_17.jpg
+  coco_id: 6818
+  file_name: 000000006818.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000006818.jpg
+  flickr_url: http://farm3.staticflickr.com/2318/2068039201_b967c69504_z.jpg
+  width: 427
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 77539
+  sha256: 99479f61ef2931ea70e161db0859e8706c6e48f13e8cb0798959f52433b01b98
+- split: eval
+  index: 18
+  asset: input_18.jpg
+  coco_id: 7281
+  file_name: 000000007281.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000007281.jpg
+  flickr_url: http://farm5.staticflickr.com/4112/5022207571_74aab92fd5_z.jpg
+  width: 640
+  height: 361
+  n_objects: 12
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 137409
+  sha256: 57f3508e600d3370320487dde8665f208f11612a11caac0801c7f5fc19188ac3
+- split: eval
+  index: 19
+  asset: input_19.jpg
+  coco_id: 7511
+  file_name: 000000007511.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000007511.jpg
+  flickr_url: http://farm1.staticflickr.com/51/173980729_349afaca85_z.jpg
+  width: 640
+  height: 480
+  n_objects: 16
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 135698
+  sha256: 105e70c573b87d7e3f034e1dc08cedcced39be4e52197139f52616c920dda3d7
+- split: eval
+  index: 20
+  asset: input_20.jpg
+  coco_id: 7574
+  file_name: 000000007574.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000007574.jpg
+  flickr_url: http://farm8.staticflickr.com/7054/6924897347_7266fd119c_z.jpg
+  width: 640
+  height: 480
+  n_objects: 12
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 163988
+  sha256: 4f26c847c2f49574978e96733efaec720dd1d1ba95a8220d0de012b7317eed47
+- split: eval
+  index: 21
+  asset: input_21.jpg
+  coco_id: 7991
+  file_name: 000000007991.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000007991.jpg
+  flickr_url: http://farm6.staticflickr.com/5283/5355551637_6638017f91_z.jpg
+  width: 640
+  height: 359
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 194363
+  sha256: 63c6fae2e3defd4bc1c6f346806aef03eb11ccbd7c6bda3e479d1fbafd486db1
+- split: eval
+  index: 22
+  asset: input_22.jpg
+  coco_id: 8021
+  file_name: 000000008021.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000008021.jpg
+  flickr_url: http://farm7.staticflickr.com/6117/6240308255_77782d0723_z.jpg
+  width: 640
+  height: 480
+  n_objects: 7
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 180088
+  sha256: 235537407867a7b894e78b3aecb55b33b14b64cbb23ca376a00d34c62a1a63a6
+- split: eval
+  index: 23
+  asset: input_23.jpg
+  coco_id: 8690
+  file_name: 000000008690.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000008690.jpg
+  flickr_url: http://farm4.staticflickr.com/3753/9867545575_fa972e6c4a_z.jpg
+  width: 640
+  height: 480
+  n_objects: 5
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 246519
+  sha256: feca143d5e249b9fcaca7090c2400125ee19c7ad883c11fffe55e8bb451e7429
+- split: eval
+  index: 24
+  asset: input_24.jpg
+  coco_id: 8762
+  file_name: 000000008762.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000008762.jpg
+  flickr_url: http://farm5.staticflickr.com/4006/4466652187_5ba02f2ba9_z.jpg
+  width: 640
+  height: 427
+  n_objects: 7
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 48914
+  sha256: 8b8aa2412ac3502dbb4b8a7d7987359d4049cf70e7177748e907e3ddfa3211ce
+- split: eval
+  index: 25
+  asset: input_25.jpg
+  coco_id: 8844
+  file_name: 000000008844.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000008844.jpg
+  flickr_url: http://farm7.staticflickr.com/6109/6283843124_f4091ce78a_z.jpg
+  width: 640
+  height: 426
+  n_objects: 7
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 111826
+  sha256: bd8133fe5862ea2b0b308db3c1d96b23012f2f667d43cb524d35ac1b710670a4
+- split: eval
+  index: 26
+  asset: input_26.jpg
+  coco_id: 9483
+  file_name: 000000009483.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000009483.jpg
+  flickr_url: http://farm4.staticflickr.com/3179/2986591710_d76622fdf0_z.jpg
+  width: 640
+  height: 480
+  n_objects: 6
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 116766
+  sha256: c7e6e15f4db067c3e09ab8605759be9d850e2d5c45ea4dfb9cda8f5d85308ea4
+- split: eval
+  index: 27
+  asset: input_27.jpg
+  coco_id: 10092
+  file_name: 000000010092.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000010092.jpg
+  flickr_url: http://farm9.staticflickr.com/8276/8710590452_08a7a8f59c_z.jpg
+  width: 640
+  height: 426
+  n_objects: 5
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 150418
+  sha256: 70eae5520682d2ad23ff01df57fc4f29cb3f5d4c1d63753d3b7f120f6a0d939b
+- split: eval
+  index: 28
+  asset: input_28.jpg
+  coco_id: 10707
+  file_name: 000000010707.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000010707.jpg
+  flickr_url: http://farm1.staticflickr.com/147/434840964_a9c5bc3b58_z.jpg
+  width: 640
+  height: 480
+  n_objects: 15
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 121031
+  sha256: a361abb7579193709ef3debbec6298bf0c540bece429c4aadb19be82e04ab6a0
+- split: eval
+  index: 29
+  asset: input_29.jpg
+  coco_id: 11149
+  file_name: 000000011149.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000011149.jpg
+  flickr_url: http://farm4.staticflickr.com/3625/3323418866_ea5017538d_z.jpg
+  width: 500
+  height: 375
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 176762
+  sha256: 5973b8f1d5a30de98b1dcb715f1c94928a676fff8e45283515d0474e51ac0abc
+- split: eval
+  index: 30
+  asset: input_30.jpg
+  coco_id: 11511
+  file_name: 000000011511.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000011511.jpg
+  flickr_url: http://farm8.staticflickr.com/7124/7556029168_519acfdf09_z.jpg
+  width: 640
+  height: 464
+  n_objects: 10
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 188164
+  sha256: 4e24ed1528891621658ff01d23e8a74735cd18720d41f7fd2264044497ad2a0e
+- split: eval
+  index: 31
+  asset: input_31.jpg
+  coco_id: 12062
+  file_name: 000000012062.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000012062.jpg
+  flickr_url: http://farm4.staticflickr.com/3775/9086068242_2064357878_z.jpg
+  width: 640
+  height: 427
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 227134
+  sha256: 319d58f0fa008d076b766671a5b607f94614f6005f773adced54a57567aa28fb
+- split: eval
+  index: 32
+  asset: input_32.jpg
+  coco_id: 12120
+  file_name: 000000012120.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000012120.jpg
+  flickr_url: http://farm4.staticflickr.com/3492/3179857331_fdd8bbd30f_z.jpg
+  width: 640
+  height: 428
+  n_objects: 24
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 137855
+  sha256: 5078da2ea4554eb91703e5fa0339c4d0c875ded1783a8f4ee32ece2b558178c4
+- split: eval
+  index: 33
+  asset: input_33.jpg
+  coco_id: 12280
+  file_name: 000000012280.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000012280.jpg
+  flickr_url: http://farm9.staticflickr.com/8516/8544258219_95e49e415e_z.jpg
+  width: 480
+  height: 640
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 169019
+  sha256: 158ef0b15ff392039468263fa18735f81b39de9e8a7753e1e1aba7037262da56
+- split: eval
+  index: 34
+  asset: input_34.jpg
+  coco_id: 12667
+  file_name: 000000012667.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000012667.jpg
+  flickr_url: http://farm1.staticflickr.com/197/499050773_995cd1e9bb_z.jpg
+  width: 640
+  height: 480
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 81731
+  sha256: 0bf182b59b89f534d6f89a2b57c976c47b7f9a95e5e47a7f236b285b9211af14
+- split: eval
+  index: 35
+  asset: input_35.jpg
+  coco_id: 13004
+  file_name: 000000013004.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000013004.jpg
+  flickr_url: http://farm5.staticflickr.com/4049/4208826429_3432119060_z.jpg
+  width: 375
+  height: 500
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 129165
+  sha256: 09d489992329d2a17186a82781c7d23d8c687ee580567babc7494f9bc8b1220a
+- split: eval
+  index: 36
+  asset: input_36.jpg
+  coco_id: 13291
+  file_name: 000000013291.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000013291.jpg
+  flickr_url: http://farm4.staticflickr.com/3394/3491087208_8efdfeb6d4_z.jpg
+  width: 500
+  height: 335
+  n_objects: 8
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 124885
+  sha256: 1e46187ec49947bfd8dd22f4d774bddfe3e29ca863fe09530516598998b8e640
+- split: eval
+  index: 37
+  asset: input_37.jpg
+  coco_id: 13348
+  file_name: 000000013348.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000013348.jpg
+  flickr_url: http://farm9.staticflickr.com/8286/7733450942_0da3e941b4_z.jpg
+  width: 640
+  height: 427
+  n_objects: 12
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 164490
+  sha256: 8371f759628048bd294db70d9fbacb6d4f2558a12c25337fa04fea6418c9922a
+- split: eval
+  index: 38
+  asset: input_38.jpg
+  coco_id: 13659
+  file_name: 000000013659.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000013659.jpg
+  flickr_url: http://farm7.staticflickr.com/6144/5987177856_785814a990_z.jpg
+  width: 640
+  height: 480
+  n_objects: 18
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 215292
+  sha256: b357d19dee467587a8788ac4e5b45677f4fde1b62726c690795e188ae75d822b
+- split: eval
+  index: 39
+  asset: input_39.jpg
+  coco_id: 13774
+  file_name: 000000013774.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000013774.jpg
+  flickr_url: http://farm8.staticflickr.com/7167/6837122127_de8b1f8d77_z.jpg
+  width: 640
+  height: 480
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 173437
+  sha256: d4a83955582202cd1c3586807245cec71bb38c856eee74d452c1ca752eed8655
+- split: eval
+  index: 40
+  asset: input_40.jpg
+  coco_id: 14439
+  file_name: 000000014439.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000014439.jpg
+  flickr_url: http://farm4.staticflickr.com/3544/3506151605_2a3530b2f9_z.jpg
+  width: 640
+  height: 404
+  n_objects: 20
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 195229
+  sha256: fc23e512cfe33e0b7f5e3445dc4189eb053fed6a16964b2454775a6df3fa5eba
+- split: eval
+  index: 41
+  asset: input_41.jpg
+  coco_id: 14473
+  file_name: 000000014473.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000014473.jpg
+  flickr_url: http://farm9.staticflickr.com/8401/8607706408_e00725a54d_z.jpg
+  width: 640
+  height: 427
+  n_objects: 8
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 166405
+  sha256: 1b0fad3e8260366a27f9cb20fdd0f9d7c669bb40a535f6364b8c2e1c03d7b5c2
+- split: eval
+  index: 42
+  asset: input_42.jpg
+  coco_id: 15272
+  file_name: 000000015272.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000015272.jpg
+  flickr_url: http://farm9.staticflickr.com/8386/8584364941_15ab4eb0e4_z.jpg
+  width: 424
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 344568
+  sha256: d4a09d9517fea54811b7fabb1274117a107c4cb8fdccfbcae4ced6dd82034ce5
+- split: eval
+  index: 43
+  asset: input_43.jpg
+  coco_id: 15517
+  file_name: 000000015517.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000015517.jpg
+  flickr_url: http://farm9.staticflickr.com/8184/8407007011_9456edeb6d_z.jpg
+  width: 640
+  height: 480
+  n_objects: 13
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 194615
+  sha256: db13a24631806ad53b865d8edb4926d455cf54ae60e72b45778e5e58fb164369
+- split: eval
+  index: 44
+  asset: input_44.jpg
+  coco_id: 15746
+  file_name: 000000015746.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000015746.jpg
+  flickr_url: http://farm4.staticflickr.com/3643/3517907686_509f46055f_z.jpg
+  width: 427
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 196039
+  sha256: ba79e69d4272bc31ea4fb9f3731e020a9c8acf1fbf3b6ffb78528d70e2e183f7
+- split: eval
+  index: 45
+  asset: input_45.jpg
+  coco_id: 17029
+  file_name: 000000017029.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000017029.jpg
+  flickr_url: http://farm8.staticflickr.com/7304/8746020648_f1e2075b86_z.jpg
+  width: 640
+  height: 640
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 349935
+  sha256: d619327903c6b05520f0d6768807c067cce2d6d908d2d83da018a1da3b1792cf
+- split: eval
+  index: 46
+  asset: input_46.jpg
+  coco_id: 17182
+  file_name: 000000017182.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000017182.jpg
+  flickr_url: http://farm4.staticflickr.com/3020/2906486794_80400b009e_z.jpg
+  width: 640
+  height: 428
+  n_objects: 8
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 105405
+  sha256: 0ec7cbf35b5ff0352f9da0653eda2aaf5b578e7f2b5c8480c5b6c19fd2435141
+- split: eval
+  index: 47
+  asset: input_47.jpg
+  coco_id: 18491
+  file_name: 000000018491.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000018491.jpg
+  flickr_url: http://farm3.staticflickr.com/2134/5814907667_496ae24446_z.jpg
+  width: 640
+  height: 427
+  n_objects: 14
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 109544
+  sha256: 195369c44ad1810c524d5523a556356b2ee384310d7493310ccb8165c42767ed
+- split: eval
+  index: 48
+  asset: input_48.jpg
+  coco_id: 18837
+  file_name: 000000018837.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000018837.jpg
+  flickr_url: http://farm9.staticflickr.com/8219/8372455764_124e052754_z.jpg
+  width: 640
+  height: 480
+  n_objects: 8
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 224384
+  sha256: 70f986167a5f1ea723ee2a25273f39ee1d1d7a3bf8b2fa3a37eca946111f1d93
+- split: eval
+  index: 49
+  asset: input_49.jpg
+  coco_id: 19402
+  file_name: 000000019402.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000019402.jpg
+  flickr_url: http://farm5.staticflickr.com/4135/5435897535_a9b3e0a053_z.jpg
+  width: 640
+  height: 480
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 173626
+  sha256: b08173e02dc865e7f13fecbcbed574b70271c07fef6023236d0dea8d6bf77619
+- split: calibration
+  index: 0
+  asset: cal_000.jpg
+  coco_id: 19432
+  file_name: 000000019432.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000019432.jpg
+  flickr_url: http://farm6.staticflickr.com/5131/5533564723_6f1633b85e_z.jpg
+  width: 640
+  height: 480
+  n_objects: 15
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 223434
+  sha256: fa54de5a592c892ed3aceb11ebacff27abad01dc3bcef308943b097c1d65c0f0
+- split: calibration
+  index: 1
+  asset: cal_001.jpg
+  coco_id: 19924
+  file_name: 000000019924.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000019924.jpg
+  flickr_url: http://farm4.staticflickr.com/3407/3642510664_1c89fbc90a_z.jpg
+  width: 458
+  height: 500
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 102366
+  sha256: b0bb42c6674456ecd9155b790a6a595646aacfe45ce80bd7667ac75fb7fe8bc8
+- split: calibration
+  index: 2
+  asset: cal_002.jpg
+  coco_id: 20247
+  file_name: 000000020247.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000020247.jpg
+  flickr_url: http://farm8.staticflickr.com/7027/6473127891_50c1ca2c03_z.jpg
+  width: 640
+  height: 457
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 158661
+  sha256: 92a0ab00f3a0b9f6de5162449a8b79167363897fb489c172eebc244bccef23cb
+- split: calibration
+  index: 3
+  asset: cal_003.jpg
+  coco_id: 20553
+  file_name: 000000020553.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000020553.jpg
+  flickr_url: http://farm4.staticflickr.com/3288/2926009969_406b0b7654_z.jpg
+  width: 500
+  height: 375
+  n_objects: 11
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 140118
+  sha256: 739fee1c09f6d7c1670d2f558f70d2aea2ea6863a964c5a9582ca3bb70a55cb5
+- split: calibration
+  index: 4
+  asset: cal_004.jpg
+  coco_id: 21167
+  file_name: 000000021167.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000021167.jpg
+  flickr_url: http://farm4.staticflickr.com/3469/3397730036_36219f4c6e_z.jpg
+  width: 426
+  height: 640
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 49463
+  sha256: b77df96f91ed9a0842559ea8a238d602d4a09069b9129c43a9d62a27361df156
+- split: calibration
+  index: 5
+  asset: cal_005.jpg
+  coco_id: 21903
+  file_name: 000000021903.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000021903.jpg
+  flickr_url: http://farm9.staticflickr.com/8088/8456686192_fccee8c5bb_z.jpg
+  width: 640
+  height: 480
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 227109
+  sha256: 3fa9ccedfc3ac829c07e14b0e7ef4211b5963f7700dc6e30dde3054f704efa09
+- split: calibration
+  index: 6
+  asset: cal_006.jpg
+  coco_id: 22479
+  file_name: 000000022479.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000022479.jpg
+  flickr_url: http://farm4.staticflickr.com/3447/3880630600_2c837dbf23_z.jpg
+  width: 640
+  height: 605
+  n_objects: 4
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 97567
+  sha256: 9f09af60f0a4f214a8b34ff6badbd25111cd8438c39097197a629255408cdb75
+- split: calibration
+  index: 7
+  asset: cal_007.jpg
+  coco_id: 22589
+  file_name: 000000022589.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000022589.jpg
+  flickr_url: http://farm5.staticflickr.com/4072/4569416948_52d65ff8f6_z.jpg
+  width: 640
+  height: 480
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 244843
+  sha256: a613ba4b6d895c6844d151efe922430660ef602ae40d4e16e1762f06b2d17335
+- split: calibration
+  index: 8
+  asset: cal_008.jpg
+  coco_id: 22705
+  file_name: 000000022705.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000022705.jpg
+  flickr_url: http://farm3.staticflickr.com/2338/1940631815_acd4f4458e_z.jpg
+  width: 482
+  height: 640
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 102437
+  sha256: 01627a2e4b79593b0debcffcdcf9b6c795d0d9e71aa2a3e9e22a9db05a70bc85
+- split: calibration
+  index: 9
+  asset: cal_009.jpg
+  coco_id: 23666
+  file_name: 000000023666.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000023666.jpg
+  flickr_url: http://farm7.staticflickr.com/6065/6050612972_020a8bb7da_z.jpg
+  width: 480
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 129858
+  sha256: c6e0dcc40c55570c04bb709097e3d0c6c6ada2ef55ca2a2601c67545581897d4
+- split: calibration
+  index: 10
+  asset: cal_010.jpg
+  coco_id: 23751
+  file_name: 000000023751.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000023751.jpg
+  flickr_url: http://farm5.staticflickr.com/4034/4523981523_5aaaaeba77_z.jpg
+  width: 430
+  height: 640
+  n_objects: 1
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 142197
+  sha256: 8f8d858e640624d5bbca80d54a936f77efb3ab7b50317613c3863ffdd9a4a9bc
+- split: calibration
+  index: 11
+  asset: cal_011.jpg
+  coco_id: 23781
+  file_name: 000000023781.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000023781.jpg
+  flickr_url: http://farm4.staticflickr.com/3631/3669674438_5e744504c0_z.jpg
+  width: 640
+  height: 427
+  n_objects: 7
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 153693
+  sha256: 085b1c7f25bf1d149b6dff82dfdb0a83fbf6e875c01d5d374070eb582aada80e
+- split: calibration
+  index: 12
+  asset: cal_012.jpg
+  coco_id: 23899
+  file_name: 000000023899.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000023899.jpg
+  flickr_url: http://farm2.staticflickr.com/1419/4598390017_b554e5d29b_z.jpg
+  width: 640
+  height: 425
+  n_objects: 9
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 103211
+  sha256: b7ef13fe4d8ab47a77e55dadd30295110ca97b7b3c3b8c85603009e7dc497983
+- split: calibration
+  index: 13
+  asset: cal_013.jpg
+  coco_id: 25057
+  file_name: 000000025057.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000025057.jpg
+  flickr_url: http://farm4.staticflickr.com/3209/2591785434_803df36d11_z.jpg
+  width: 640
+  height: 427
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 181800
+  sha256: 8208c5aa7a2aa8b805e7581289a91c8ed0cad5cd8a90e826d1ea0ca59d1cb773
+- split: calibration
+  index: 14
+  asset: cal_014.jpg
+  coco_id: 25181
+  file_name: 000000025181.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000025181.jpg
+  flickr_url: http://farm9.staticflickr.com/8501/8308004994_44eb2d562d_z.jpg
+  width: 640
+  height: 427
+  n_objects: 9
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 144382
+  sha256: 91928323bb24e153995d938c8048039885285fa7d7a947a4ec5edd07f3b15e19
+- split: calibration
+  index: 15
+  asset: cal_015.jpg
+  coco_id: 25394
+  file_name: 000000025394.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000025394.jpg
+  flickr_url: http://farm1.staticflickr.com/38/87248274_fe9dc3879b_z.jpg
+  width: 480
+  height: 640
+  n_objects: 24
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 118322
+  sha256: f13f54a3cbe28140004425b1b010c51bd5be0e4c4da1d4b1e382e3e0b426e316
+- split: calibration
+  index: 16
+  asset: cal_016.jpg
+  coco_id: 27620
+  file_name: 000000027620.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000027620.jpg
+  flickr_url: http://farm2.staticflickr.com/1052/1338060761_ababfaeb9b_z.jpg
+  width: 640
+  height: 480
+  n_objects: 7
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 112390
+  sha256: 035a452ad79eb267a669fad48b220b1bf7d2e3500a5d736a195dc007df01bbfe
+- split: calibration
+  index: 17
+  asset: cal_017.jpg
+  coco_id: 27932
+  file_name: 000000027932.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000027932.jpg
+  flickr_url: http://farm2.staticflickr.com/1149/837387952_4f322eeacb_z.jpg
+  width: 288
+  height: 307
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 75978
+  sha256: 9ab6d8c5a124427d77add9827dc6ad58ce94efb003c34e5e20699acd82f43731
+- split: calibration
+  index: 18
+  asset: cal_018.jpg
+  coco_id: 28809
+  file_name: 000000028809.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000028809.jpg
+  flickr_url: http://farm5.staticflickr.com/4026/4444464874_e0a59ec935_z.jpg
+  width: 498
+  height: 500
+  n_objects: 4
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 142169
+  sha256: ae2c7be44df33d27135b6aa2f5d82d4c8bb9784e99469a04be708ee68943a45d
+- split: calibration
+  index: 19
+  asset: cal_019.jpg
+  coco_id: 28993
+  file_name: 000000028993.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000028993.jpg
+  flickr_url: http://farm6.staticflickr.com/5006/5355925412_5e33918131_z.jpg
+  width: 612
+  height: 612
+  n_objects: 15
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 266552
+  sha256: 9d582d15dc1a53b419f8c32253d4eb1bbe0fa20ada973e4d24e72af55b880a83
+- split: calibration
+  index: 20
+  asset: cal_020.jpg
+  coco_id: 29393
+  file_name: 000000029393.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000029393.jpg
+  flickr_url: http://farm3.staticflickr.com/2556/4228514131_81f3416db3_z.jpg
+  width: 500
+  height: 375
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 167853
+  sha256: 378763dec71a25c7cb44ff9e345c84ca0fe2d8bf993b88775c360549edf3b733
+- split: calibration
+  index: 21
+  asset: cal_021.jpg
+  coco_id: 29596
+  file_name: 000000029596.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000029596.jpg
+  flickr_url: http://farm2.staticflickr.com/1174/4724268948_f93c2cb404_z.jpg
+  width: 640
+  height: 428
+  n_objects: 11
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 177945
+  sha256: b8e8d8f5fb32fb90cc1c064bbc0fad3846b3a6c1fc6773fe74700a86b184c315
+- split: calibration
+  index: 22
+  asset: cal_022.jpg
+  coco_id: 30213
+  file_name: 000000030213.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000030213.jpg
+  flickr_url: http://farm9.staticflickr.com/8376/8561578295_08827d4611_z.jpg
+  width: 640
+  height: 449
+  n_objects: 14
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 264615
+  sha256: 27fdc374629bb5fc3c059eb7f5516b940596f0b50087adf364b6b09922089eaf
+- split: calibration
+  index: 23
+  asset: cal_023.jpg
+  coco_id: 30504
+  file_name: 000000030504.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000030504.jpg
+  flickr_url: http://farm6.staticflickr.com/5088/5320611177_13273d2c90_z.jpg
+  width: 480
+  height: 640
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 226756
+  sha256: 6a07fb2882010ba47140c43ffd7cd4a51331f197666ea9837b43bc077e88f552
+- split: calibration
+  index: 24
+  asset: cal_024.jpg
+  coco_id: 30675
+  file_name: 000000030675.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000030675.jpg
+  flickr_url: http://farm8.staticflickr.com/7431/8727763435_699b976ae1_z.jpg
+  width: 640
+  height: 360
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 213529
+  sha256: 66c6259b826b869e0d2dba078a0de6d9c82617843c2d5448e9b34566bab6f979
+- split: calibration
+  index: 25
+  asset: cal_025.jpg
+  coco_id: 31322
+  file_name: 000000031322.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000031322.jpg
+  flickr_url: http://farm9.staticflickr.com/8007/7687196846_7ee8e555d8_z.jpg
+  width: 640
+  height: 427
+  n_objects: 26
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 268068
+  sha256: 10f00a49fd34b83b1656f627061df90603bfd3e3f2ea8119975993ed0ffa5e47
+- split: calibration
+  index: 26
+  asset: cal_026.jpg
+  coco_id: 31735
+  file_name: 000000031735.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000031735.jpg
+  flickr_url: http://farm9.staticflickr.com/8153/7139420803_11fba8234f_z.jpg
+  width: 640
+  height: 480
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 179749
+  sha256: 49568f890bcbfddb7afd18ba8afc6c1b20ffe6611a888a3cb93150d24b253ffa
+- split: calibration
+  index: 27
+  asset: cal_027.jpg
+  coco_id: 32038
+  file_name: 000000032038.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000032038.jpg
+  flickr_url: http://farm3.staticflickr.com/2692/4423705330_3ca7e5f6ca_z.jpg
+  width: 333
+  height: 500
+  n_objects: 4
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 90323
+  sha256: 5afb15a7ca2105d97e1f3a095dcbb1bdbe92232b1aaad9b7ab3bca63ee8adc3d
+- split: calibration
+  index: 28
+  asset: cal_028.jpg
+  coco_id: 32610
+  file_name: 000000032610.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000032610.jpg
+  flickr_url: http://farm3.staticflickr.com/2493/3841088943_16b4a4eb76_z.jpg
+  width: 640
+  height: 427
+  n_objects: 7
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 149347
+  sha256: a77e88c3a333e9264c55f6c92c97d54e1e41b9c48f9307509c39f17ab14fb382
+- split: calibration
+  index: 29
+  asset: cal_029.jpg
+  coco_id: 32887
+  file_name: 000000032887.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000032887.jpg
+  flickr_url: http://farm6.staticflickr.com/5126/5218142854_bca4459220_z.jpg
+  width: 640
+  height: 480
+  n_objects: 4
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 190682
+  sha256: f85c17ab33d54631410d6335a5eaa1de780904b777f1da15f9c06ce6e61d3520
+- split: calibration
+  index: 30
+  asset: cal_030.jpg
+  coco_id: 32941
+  file_name: 000000032941.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000032941.jpg
+  flickr_url: http://farm9.staticflickr.com/8067/8224728949_fa09beb316_z.jpg
+  width: 458
+  height: 640
+  n_objects: 13
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 209929
+  sha256: 2b881cc082e3d79f6685320ddf02e04ec534e7f904a090a4e627eb445cb26ebc
+- split: calibration
+  index: 31
+  asset: cal_031.jpg
+  coco_id: 33368
+  file_name: 000000033368.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000033368.jpg
+  flickr_url: http://farm5.staticflickr.com/4066/4287990820_0a3c8096ec_z.jpg
+  width: 427
+  height: 640
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 70626
+  sha256: 8744e00ee252788e713def22b9d93710db7676dd5bda496241d14fe03661187c
+- split: calibration
+  index: 32
+  asset: cal_032.jpg
+  coco_id: 34205
+  file_name: 000000034205.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000034205.jpg
+  flickr_url: http://farm4.staticflickr.com/3308/3287106236_e87a7242be_z.jpg
+  width: 640
+  height: 427
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 117868
+  sha256: 48fbf607e09ff475a83d2f67ae74e59da68e7992ecb43245c4ba65a8ae3c2509
+- split: calibration
+  index: 33
+  asset: cal_033.jpg
+  coco_id: 34873
+  file_name: 000000034873.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000034873.jpg
+  flickr_url: http://farm3.staticflickr.com/2563/3822818427_389d99073f_z.jpg
+  width: 640
+  height: 480
+  n_objects: 9
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 94292
+  sha256: 376dbffac6db0b092cc07b43dfc34886725682d8e641caeff54710ac8f61ffb6
+- split: calibration
+  index: 34
+  asset: cal_034.jpg
+  coco_id: 35062
+  file_name: 000000035062.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000035062.jpg
+  flickr_url: http://farm5.staticflickr.com/4069/4705721638_eb16917a86_z.jpg
+  width: 425
+  height: 640
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 127750
+  sha256: ced2374ae4276360bd7ca8f1aa2cf46bfebd62af2ac1eaa04a8e64fccc150333
+- split: calibration
+  index: 35
+  asset: cal_035.jpg
+  coco_id: 35682
+  file_name: 000000035682.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000035682.jpg
+  flickr_url: http://farm5.staticflickr.com/4062/4666441455_b9bac3570c_z.jpg
+  width: 480
+  height: 640
+  n_objects: 18
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 180567
+  sha256: 1844cfa76d23a9768578f2c27306ecbad99326d2d374b070af9c56d50058c155
+- split: calibration
+  index: 36
+  asset: cal_036.jpg
+  coco_id: 37689
+  file_name: 000000037689.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000037689.jpg
+  flickr_url: http://farm7.staticflickr.com/6067/6116422514_1229d359a5_z.jpg
+  width: 640
+  height: 426
+  n_objects: 15
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 164439
+  sha256: c8abab45d17f644945876d409ba6eada408fd2f4121739abf6fa9379920cbf09
+- split: calibration
+  index: 37
+  asset: cal_037.jpg
+  coco_id: 37751
+  file_name: 000000037751.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000037751.jpg
+  flickr_url: http://farm6.staticflickr.com/5472/9665212431_0c4013f384_z.jpg
+  width: 640
+  height: 480
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 225989
+  sha256: 5c19f466d3c9d49f855b98ce907e7452dcac3349e1a4f9977a18a0c9fdaf5a0c
+- split: calibration
+  index: 38
+  asset: cal_038.jpg
+  coco_id: 38070
+  file_name: 000000038070.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000038070.jpg
+  flickr_url: http://farm3.staticflickr.com/2068/2431080078_5c0ff7d4e8_z.jpg
+  width: 500
+  height: 375
+  n_objects: 1
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 78831
+  sha256: 9d8c62b8231ffdeb64e8b9b2558b366cf86cb65408d825123fac1b44e8d653da
+- split: calibration
+  index: 39
+  asset: cal_039.jpg
+  coco_id: 38210
+  file_name: 000000038210.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000038210.jpg
+  flickr_url: http://farm4.staticflickr.com/3654/3467469324_f2a706586c_z.jpg
+  width: 428
+  height: 640
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 142422
+  sha256: 0317a0094f357ea07c293ee9c32e58a87e5e0a5438c6d9c09250266df1249a00
+- split: calibration
+  index: 40
+  asset: cal_040.jpg
+  coco_id: 39551
+  file_name: 000000039551.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000039551.jpg
+  flickr_url: http://farm5.staticflickr.com/4145/4963684976_cc0fa0b133_z.jpg
+  width: 640
+  height: 427
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 153990
+  sha256: 4c84a652af01f02005d2116c351bdadcb1b82445c2fae9cd47adaccf6470a136
+- split: calibration
+  index: 41
+  asset: cal_041.jpg
+  coco_id: 39769
+  file_name: 000000039769.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000039769.jpg
+  flickr_url: http://farm1.staticflickr.com/60/210383891_f91a89fd5e_z.jpg
+  width: 640
+  height: 480
+  n_objects: 6
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 173131
+  sha256: dea9e7ef97386345f7cff32f9055da4982da5471c48d575146c796ab4563b04e
+- split: calibration
+  index: 42
+  asset: cal_042.jpg
+  coco_id: 39956
+  file_name: 000000039956.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000039956.jpg
+  flickr_url: http://farm3.staticflickr.com/2692/4164666887_536163f782_z.jpg
+  width: 640
+  height: 427
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 107543
+  sha256: 76e73337d2385cf701750bc38a42f0205153af090244e66fb7a261052cb05217
+- split: calibration
+  index: 43
+  asset: cal_043.jpg
+  coco_id: 40036
+  file_name: 000000040036.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000040036.jpg
+  flickr_url: http://farm3.staticflickr.com/2848/9450285307_5873fbb209_z.jpg
+  width: 640
+  height: 427
+  n_objects: 3
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 242618
+  sha256: 4668e4529c5e8a2e60df6fe4fb3882c089ce93e59ea8c8a5cd86856b6d6b66dc
+- split: calibration
+  index: 44
+  asset: cal_044.jpg
+  coco_id: 40757
+  file_name: 000000040757.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000040757.jpg
+  flickr_url: http://farm5.staticflickr.com/4066/4705721976_a7c6bc8e97_z.jpg
+  width: 425
+  height: 640
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 135765
+  sha256: 60f4f240bb8fdd983afdb8966fcb7994e74d36b8e65d77f47066ea95fa297dba
+- split: calibration
+  index: 45
+  asset: cal_045.jpg
+  coco_id: 41888
+  file_name: 000000041888.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000041888.jpg
+  flickr_url: http://farm3.staticflickr.com/2838/9552386421_f1ccb033d6_z.jpg
+  width: 640
+  height: 480
+  n_objects: 3
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 282914
+  sha256: a53fa56864d2c170551c0584813aa5a39b586f100bc16dc26010e9af88f16cea
+- split: calibration
+  index: 46
+  asset: cal_046.jpg
+  coco_id: 42102
+  file_name: 000000042102.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000042102.jpg
+  flickr_url: http://farm7.staticflickr.com/6086/6077717404_3994af90dd_z.jpg
+  width: 246
+  height: 640
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 96181
+  sha256: 13adc5e53fd4b2e2610663744fbc76be64abf81a2932bf2acf26afb5e107368c
+- split: calibration
+  index: 47
+  asset: cal_047.jpg
+  coco_id: 42528
+  file_name: 000000042528.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000042528.jpg
+  flickr_url: http://farm4.staticflickr.com/3205/2849230650_402d291378_z.jpg
+  width: 640
+  height: 495
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 103927
+  sha256: 842d6691981b2204da0e59afb546a251846336ae71e1e95f6dd87b346d0a5efc
+- split: calibration
+  index: 48
+  asset: cal_048.jpg
+  coco_id: 42889
+  file_name: 000000042889.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000042889.jpg
+  flickr_url: http://farm1.staticflickr.com/32/67531548_78ffc9828d_z.jpg
+  width: 375
+  height: 500
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 106440
+  sha256: 8a5181cdf9425417913d378a6f64833e606586202e9297ad308c4c95fc38e025
+- split: calibration
+  index: 49
+  asset: cal_049.jpg
+  coco_id: 43314
+  file_name: 000000043314.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000043314.jpg
+  flickr_url: http://farm3.staticflickr.com/2740/4393014030_48bc86c4f8_z.jpg
+  width: 500
+  height: 376
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 140124
+  sha256: 360eceae3e66803c8e19bf9a45b9498f0d4f6153ae2d6f832cbbdaeb899e393f
+- split: calibration
+  index: 50
+  asset: cal_050.jpg
+  coco_id: 43435
+  file_name: 000000043435.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000043435.jpg
+  flickr_url: http://farm4.staticflickr.com/3705/9683286086_a3e09af27b_z.jpg
+  width: 638
+  height: 640
+  n_objects: 5
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 248231
+  sha256: c3b039effaf2412a450faff11d2dd0c5f5ed0090d12d550ce7a0eab9cec51974
+- split: calibration
+  index: 51
+  asset: cal_051.jpg
+  coco_id: 43737
+  file_name: 000000043737.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000043737.jpg
+  flickr_url: http://farm4.staticflickr.com/3593/3595526099_c28a93aaa0_z.jpg
+  width: 480
+  height: 640
+  n_objects: 6
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 116443
+  sha256: 87e63848d72793260c580c8653f3ad0529682e49782dceb54385c0aa5417a10d
+- split: calibration
+  index: 52
+  asset: cal_052.jpg
+  coco_id: 45070
+  file_name: 000000045070.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000045070.jpg
+  flickr_url: http://farm4.staticflickr.com/3819/9272204163_a30ebf1d58_z.jpg
+  width: 640
+  height: 596
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 284565
+  sha256: 0048f03ce376c1c3de6143ea8462c609cf0ff15847e20a20d042f0c4d968eeb8
+- split: calibration
+  index: 53
+  asset: cal_053.jpg
+  coco_id: 46378
+  file_name: 000000046378.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000046378.jpg
+  flickr_url: http://farm3.staticflickr.com/2163/1809310489_e2707eed0b_z.jpg
+  width: 640
+  height: 360
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 133606
+  sha256: 927a104a4eb1ba7960946cf89ed6cc199bd7c840674787b8e77b74a7dd60aafe
+- split: calibration
+  index: 54
+  asset: cal_054.jpg
+  coco_id: 47571
+  file_name: 000000047571.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000047571.jpg
+  flickr_url: http://farm4.staticflickr.com/3771/10008328626_e50e829f0b_z.jpg
+  width: 639
+  height: 640
+  n_objects: 3
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 289436
+  sha256: 0398da07fb61f7dd096005253c01a669358c81507ac913c2d86fdd8ca396853a
+- split: calibration
+  index: 55
+  asset: cal_055.jpg
+  coco_id: 49259
+  file_name: 000000049259.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000049259.jpg
+  flickr_url: http://farm5.staticflickr.com/4109/5607932075_8588a5787a_z.jpg
+  width: 427
+  height: 640
+  n_objects: 1
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 268677
+  sha256: 75deea304839610c4f1d2312046b8c7d01ba6f350512a507d95abf2c7859ba7f
+- split: calibration
+  index: 56
+  asset: cal_056.jpg
+  coco_id: 49759
+  file_name: 000000049759.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000049759.jpg
+  flickr_url: http://farm9.staticflickr.com/8024/7582138098_1d39d0e871_z.jpg
+  width: 640
+  height: 457
+  n_objects: 14
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 167831
+  sha256: b2e2e3a373ca6925746ce645689b6d38a730ce3f6f29b6d2fd67d18b2ba0600a
+- split: calibration
+  index: 57
+  asset: cal_057.jpg
+  coco_id: 50165
+  file_name: 000000050165.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000050165.jpg
+  flickr_url: http://farm5.staticflickr.com/4087/5088356571_542e2c9d9a_z.jpg
+  width: 640
+  height: 431
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 195729
+  sha256: 05045394108b6625e1032f812213ed369f187755fab7112a183fb21fcdfd05c4
+- split: calibration
+  index: 58
+  asset: cal_058.jpg
+  coco_id: 50638
+  file_name: 000000050638.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000050638.jpg
+  flickr_url: http://farm4.staticflickr.com/3085/5708760061_15445422e8_z.jpg
+  width: 640
+  height: 393
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 243662
+  sha256: 7bddfb9dcb6fced3a5d40fa18ba6bd6ee2f769b37d980989620007b29765ff84
+- split: calibration
+  index: 59
+  asset: cal_059.jpg
+  coco_id: 50811
+  file_name: 000000050811.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000050811.jpg
+  flickr_url: http://farm9.staticflickr.com/8328/8133371246_ae679ac932_z.jpg
+  width: 640
+  height: 605
+  n_objects: 9
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 163013
+  sha256: c69067b49ec7f1f07045130495c56fd29da44178965a33861b51a503a041acfa
+- split: calibration
+  index: 60
+  asset: cal_060.jpg
+  coco_id: 50844
+  file_name: 000000050844.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000050844.jpg
+  flickr_url: http://farm3.staticflickr.com/2674/3904379072_e7e9125836_z.jpg
+  width: 334
+  height: 500
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 191366
+  sha256: 82e1bd15d418dffb439de80cf445b733a186286253732895c93d79464bcb6165
+- split: calibration
+  index: 61
+  asset: cal_061.jpg
+  coco_id: 51309
+  file_name: 000000051309.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000051309.jpg
+  flickr_url: http://farm5.staticflickr.com/4081/4737610316_f8bf6beb3b_z.jpg
+  width: 640
+  height: 360
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 228597
+  sha256: 843073a1b40d454f132da06607d3ed525ce46eddd87c7f4de0b59378b8a02164
+- split: calibration
+  index: 62
+  asset: cal_062.jpg
+  coco_id: 51938
+  file_name: 000000051938.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000051938.jpg
+  flickr_url: http://farm8.staticflickr.com/7039/6856285019_2ece41917e_z.jpg
+  width: 640
+  height: 480
+  n_objects: 13
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 154195
+  sha256: 83af2d377338ed8dfe2608d8c8da1273b11dfb4c534b6426cdec0d93c6ed2892
+- split: calibration
+  index: 63
+  asset: cal_063.jpg
+  coco_id: 52996
+  file_name: 000000052996.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000052996.jpg
+  flickr_url: http://farm6.staticflickr.com/5482/9358344788_7dd31c5a98_z.jpg
+  width: 640
+  height: 426
+  n_objects: 23
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 125305
+  sha256: 0be041c42db05b3e7a7074e5fc857a7b5d616697504048f751ea5025e856f406
+- split: calibration
+  index: 64
+  asset: cal_064.jpg
+  coco_id: 53909
+  file_name: 000000053909.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000053909.jpg
+  flickr_url: http://farm8.staticflickr.com/7402/8714966583_f0853928b4_z.jpg
+  width: 480
+  height: 640
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 149014
+  sha256: 80df4444d544c27440621d44cc8726f9b49fe26f55550f0690861a0ec73c620e
+- split: calibration
+  index: 65
+  asset: cal_065.jpg
+  coco_id: 53994
+  file_name: 000000053994.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000053994.jpg
+  flickr_url: http://farm4.staticflickr.com/3187/2851509696_0dd310fd82_z.jpg
+  width: 481
+  height: 640
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 191513
+  sha256: 0f1eb7ded7f9443a89430ccdf4375f58ec10185f76afef4f4ff23f15c856780e
+- split: calibration
+  index: 66
+  asset: cal_066.jpg
+  coco_id: 54164
+  file_name: 000000054164.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000054164.jpg
+  flickr_url: http://farm3.staticflickr.com/2516/3973938540_7aa9b27812_z.jpg
+  width: 640
+  height: 427
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 103352
+  sha256: 32ce2bb44c2650a805d6282b852f1d5c312cec7df0f8296835bf71005acbe29f
+- split: calibration
+  index: 67
+  asset: cal_067.jpg
+  coco_id: 54605
+  file_name: 000000054605.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000054605.jpg
+  flickr_url: http://farm9.staticflickr.com/8396/8645114496_3c5bd1615f_z.jpg
+  width: 612
+  height: 612
+  n_objects: 15
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 153288
+  sha256: 7faf996ad9ff347643c1e94acadf2ff62c16d042344ef04567cdd3382bcccc75
+- split: calibration
+  index: 68
+  asset: cal_068.jpg
+  coco_id: 54931
+  file_name: 000000054931.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000054931.jpg
+  flickr_url: http://farm4.staticflickr.com/3707/9707884793_36195de2b5_z.jpg
+  width: 427
+  height: 640
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 183503
+  sha256: a49694d5dc982701f33a1d449a3ff7ebf953d1947ca141352097fb2528b10d1b
+- split: calibration
+  index: 69
+  asset: cal_069.jpg
+  coco_id: 55002
+  file_name: 000000055002.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000055002.jpg
+  flickr_url: http://farm1.staticflickr.com/151/353730535_f6509da5b0_z.jpg
+  width: 500
+  height: 375
+  n_objects: 2
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 122619
+  sha256: df75b3c0b09e519fa531f8bb57d27bb6eb86f0e2a951c47c8defe593746fef77
+- split: calibration
+  index: 70
+  asset: cal_070.jpg
+  coco_id: 55299
+  file_name: 000000055299.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000055299.jpg
+  flickr_url: http://farm4.staticflickr.com/3409/3283552917_85b71021ba_z.jpg
+  width: 640
+  height: 429
+  n_objects: 3
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 99990
+  sha256: 1edeecdf29069ce361a48149950ad5d3a819ed3e0678dc1f2a8659cbb164b11d
+- split: calibration
+  index: 71
+  asset: cal_071.jpg
+  coco_id: 56288
+  file_name: 000000056288.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000056288.jpg
+  flickr_url: http://farm1.staticflickr.com/124/376779110_e9109fac8d_z.jpg
+  width: 640
+  height: 480
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 132152
+  sha256: 6f98dd8e6b6c0d301919aa847ddfc0b9356914219349ea67942b1afbebbd68f9
+- split: calibration
+  index: 72
+  asset: cal_072.jpg
+  coco_id: 56545
+  file_name: 000000056545.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000056545.jpg
+  flickr_url: http://farm3.staticflickr.com/2894/9470927378_921b919b7e_z.jpg
+  width: 505
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 164141
+  sha256: 852f95c0f7d5d72ec994fcead05a2a5501e7459966a360d92c26a5827584c744
+- split: calibration
+  index: 73
+  asset: cal_073.jpg
+  coco_id: 57149
+  file_name: 000000057149.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000057149.jpg
+  flickr_url: http://farm9.staticflickr.com/8505/8541387897_fbf4b3050a_z.jpg
+  width: 640
+  height: 427
+  n_objects: 6
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 154837
+  sha256: 4e57fdaa7e50f2f384087931a026ad14252f976289b636213d24b2f61f64f544
+- split: calibration
+  index: 74
+  asset: cal_074.jpg
+  coco_id: 57232
+  file_name: 000000057232.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000057232.jpg
+  flickr_url: http://farm9.staticflickr.com/8119/8693708685_4b469e01aa_z.jpg
+  width: 612
+  height: 612
+  n_objects: 15
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 229950
+  sha256: d2608c361bce2a50706e7b840819dbc3c01147bacfe35752c4ff59ebb467ce93
+- split: calibration
+  index: 75
+  asset: cal_075.jpg
+  coco_id: 57725
+  file_name: 000000057725.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000057725.jpg
+  flickr_url: http://farm9.staticflickr.com/8049/8401424062_0c29be398a_z.jpg
+  width: 640
+  height: 480
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 233505
+  sha256: d660e0aa68834a35a45348a1ef40e0d5c5321aea7ac74b36a53fbe7abc63ed60
+- split: calibration
+  index: 76
+  asset: cal_076.jpg
+  coco_id: 58029
+  file_name: 000000058029.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000058029.jpg
+  flickr_url: http://farm6.staticflickr.com/5143/5589997131_22f51b308c_z.jpg
+  width: 640
+  height: 478
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 125451
+  sha256: bdaff927606e8238cc1fc099830c233851e8af4567238d9b5ba5cb5886e5b0f8
+- split: calibration
+  index: 77
+  asset: cal_077.jpg
+  coco_id: 58111
+  file_name: 000000058111.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000058111.jpg
+  flickr_url: http://farm2.staticflickr.com/1212/1432440864_7e0f17c51a_z.jpg
+  width: 500
+  height: 490
+  n_objects: 6
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 126017
+  sha256: 2c476318934bf7b8e6ddbb0bcb119b8ce5ed9409e3444a6b8f8b4622e59fa1fe
+- split: calibration
+  index: 78
+  asset: cal_078.jpg
+  coco_id: 58655
+  file_name: 000000058655.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000058655.jpg
+  flickr_url: http://farm8.staticflickr.com/7068/6952501027_6ba4a6f86f_z.jpg
+  width: 425
+  height: 640
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 190190
+  sha256: 9784ea090eeba09ca328705b68552f091e4f2dc950119d0bdb1fdbe0d5032e31
+- split: calibration
+  index: 79
+  asset: cal_079.jpg
+  coco_id: 59920
+  file_name: 000000059920.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000059920.jpg
+  flickr_url: http://farm2.staticflickr.com/1322/1439875933_5831ab02e4_z.jpg
+  width: 427
+  height: 640
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 82962
+  sha256: 07df02359db6657d4ecab4ab888e70a19042dff8897fa7faa9dfc9899565e501
+- split: calibration
+  index: 80
+  asset: cal_080.jpg
+  coco_id: 60899
+  file_name: 000000060899.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000060899.jpg
+  flickr_url: http://farm6.staticflickr.com/5004/5212692994_bcf4194494_z.jpg
+  width: 360
+  height: 640
+  n_objects: 8
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 139277
+  sha256: 57c62f60ea71b9d40d33fa94635153fc02b1eec74b167324e874ee2ffb12ecab
+- split: calibration
+  index: 81
+  asset: cal_081.jpg
+  coco_id: 61584
+  file_name: 000000061584.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000061584.jpg
+  flickr_url: http://farm3.staticflickr.com/2101/2493497923_9d43331a97_z.jpg
+  width: 500
+  height: 375
+  n_objects: 6
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 183572
+  sha256: e86bc3f63f6196bf2bad02d494af460ea8ae183cc6893af23d3c9888b5c4adbe
+- split: calibration
+  index: 82
+  asset: cal_082.jpg
+  coco_id: 62554
+  file_name: 000000062554.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000062554.jpg
+  flickr_url: http://farm6.staticflickr.com/5021/5560942229_40538af5b5_z.jpg
+  width: 640
+  height: 428
+  n_objects: 6
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 140456
+  sha256: 2b9444ef969f3b95e53ba3e78ddd329c41c03fbc3c8e7e07034cdd6cb8bc9f41
+- split: calibration
+  index: 83
+  asset: cal_083.jpg
+  coco_id: 63047
+  file_name: 000000063047.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000063047.jpg
+  flickr_url: http://farm2.staticflickr.com/1104/823971263_ac4677ca84_z.jpg
+  width: 640
+  height: 561
+  n_objects: 7
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 220915
+  sha256: a22d4aa86990d164396b37a5e95eba6e82ff36cddcfca557fc8501136591133e
+- split: calibration
+  index: 84
+  asset: cal_084.jpg
+  coco_id: 64084
+  file_name: 000000064084.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000064084.jpg
+  flickr_url: http://farm9.staticflickr.com/8482/8219102302_a64732337b_z.jpg
+  width: 640
+  height: 436
+  n_objects: 17
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 162690
+  sha256: 8cfec390ac738c1ea0aeb0ea79297178255022a0f6cbbe32bfa2402eadbaee2b
+- split: calibration
+  index: 85
+  asset: cal_085.jpg
+  coco_id: 64495
+  file_name: 000000064495.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000064495.jpg
+  flickr_url: http://farm6.staticflickr.com/5014/5438937895_4f1492f2d9_z.jpg
+  width: 640
+  height: 480
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 251532
+  sha256: 57c99cd4703a6c54282dde37cb83c05e08619776beb766c3b06f9acdff0357b8
+- split: calibration
+  index: 86
+  asset: cal_086.jpg
+  coco_id: 64499
+  file_name: 000000064499.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000064499.jpg
+  flickr_url: http://farm5.staticflickr.com/4125/5083031191_7324cb7741_z.jpg
+  width: 640
+  height: 480
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 202887
+  sha256: 59e1d75bb19d61b4e6935e1701ca3a4e3abfa4cca546f81a2ca965992f4c9535
+- split: calibration
+  index: 87
+  asset: cal_087.jpg
+  coco_id: 64898
+  file_name: 000000064898.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000064898.jpg
+  flickr_url: http://farm5.staticflickr.com/4094/4891067097_caa3cccb18_z.jpg
+  width: 640
+  height: 427
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 175262
+  sha256: 81af7e0eb641717eb10d0517c6a39617a5f4f1c9d5a6cad47e300f7f96a4f68e
+- split: calibration
+  index: 88
+  asset: cal_088.jpg
+  coco_id: 65350
+  file_name: 000000065350.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000065350.jpg
+  flickr_url: http://farm5.staticflickr.com/4139/4869131880_ae3de10447_z.jpg
+  width: 640
+  height: 427
+  n_objects: 15
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 191231
+  sha256: 963a129714e3675b99b6a405a2cb46eca5678241358bb6b6bbefc3c3f1943ae0
+- split: calibration
+  index: 89
+  asset: cal_089.jpg
+  coco_id: 65798
+  file_name: 000000065798.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000065798.jpg
+  flickr_url: http://farm5.staticflickr.com/4047/4545471247_08be6b58e5_z.jpg
+  width: 640
+  height: 480
+  n_objects: 17
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 225151
+  sha256: ba4c6ba4b0d6aab7c8de5e14a94aa07a2d491f3515a644f051da90431d20f8a7
+- split: calibration
+  index: 90
+  asset: cal_090.jpg
+  coco_id: 66038
+  file_name: 000000066038.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000066038.jpg
+  flickr_url: http://farm9.staticflickr.com/8467/8148834743_f079cc001a_z.jpg
+  width: 640
+  height: 480
+  n_objects: 16
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 260722
+  sha256: 6ffd3baefa47644f7bf33604d7c1be20c6012950ecbc5dc328d2be9d5833db12
+- split: calibration
+  index: 91
+  asset: cal_091.jpg
+  coco_id: 66231
+  file_name: 000000066231.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000066231.jpg
+  flickr_url: http://farm9.staticflickr.com/8352/8375313873_80051bc3e2_z.jpg
+  width: 640
+  height: 427
+  n_objects: 26
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 163610
+  sha256: 9f4fe7d747ae0d163c865e6478afc0a39822817b650b11094bbcb4fe37b46680
+- split: calibration
+  index: 92
+  asset: cal_092.jpg
+  coco_id: 66635
+  file_name: 000000066635.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000066635.jpg
+  flickr_url: http://farm1.staticflickr.com/101/256415658_3e03393dd5_z.jpg
+  width: 640
+  height: 480
+  n_objects: 4
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 68818
+  sha256: 0969fb5fb163065ac5f0a8ee922db3339a3e099086a40f6d4da4b3254fc1a422
+- split: calibration
+  index: 93
+  asset: cal_093.jpg
+  coco_id: 66817
+  file_name: 000000066817.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000066817.jpg
+  flickr_url: http://farm8.staticflickr.com/7279/7864913910_9e85e0a82a_z.jpg
+  width: 612
+  height: 612
+  n_objects: 11
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 164210
+  sha256: 6351cac5a13a7c1334040342dc1f7d587abcbdd4c7f0efc5fca6132c0714af17
+- split: calibration
+  index: 94
+  asset: cal_094.jpg
+  coco_id: 67534
+  file_name: 000000067534.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000067534.jpg
+  flickr_url: http://farm3.staticflickr.com/2467/4002909092_1c44ff3c81_z.jpg
+  width: 306
+  height: 640
+  n_objects: 3
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 121539
+  sha256: f6aab4c789a4a04db8a31071efbee504f1764497a8a48aae43e82d89d0cc3db9
+- split: calibration
+  index: 95
+  asset: cal_095.jpg
+  coco_id: 67896
+  file_name: 000000067896.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000067896.jpg
+  flickr_url: http://farm9.staticflickr.com/8442/7997145503_9c5e040b00_z.jpg
+  width: 640
+  height: 480
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 257260
+  sha256: 41dd62010a54964537df22befdf97aab83979ffc406c89909f8eac8075841497
+- split: calibration
+  index: 96
+  asset: cal_096.jpg
+  coco_id: 68286
+  file_name: 000000068286.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000068286.jpg
+  flickr_url: http://farm4.staticflickr.com/3772/9124536029_b9eaf76c3e_z.jpg
+  width: 640
+  height: 366
+  n_objects: 1
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 145431
+  sha256: bccb35ba107201ec72066472b2c0f4d789c283b7959fa96e4368ae4cb638b093
+- split: calibration
+  index: 97
+  asset: cal_097.jpg
+  coco_id: 68765
+  file_name: 000000068765.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000068765.jpg
+  flickr_url: http://farm3.staticflickr.com/2131/1501351467_a73502f414_z.jpg
+  width: 640
+  height: 480
+  n_objects: 2
+  license:
+    id: 4
+    name: Attribution License
+    url: http://creativecommons.org/licenses/by/2.0/
+  bytes: 119138
+  sha256: 0c7e7e080936a8120fccf67e21f6142ed8a452e1e9411454b0900923dac247f0
+- split: calibration
+  index: 98
+  asset: cal_098.jpg
+  coco_id: 69106
+  file_name: 000000069106.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000069106.jpg
+  flickr_url: http://farm4.staticflickr.com/3102/3176408320_27543b355d_z.jpg
+  width: 500
+  height: 334
+  n_objects: 4
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 127421
+  sha256: 8cd75e90da41fdb33c6d810f6bd566f43f71110bb208c29e74f04c4cbbcc7f20
+- split: calibration
+  index: 99
+  asset: cal_099.jpg
+  coco_id: 70774
+  file_name: 000000070774.jpg
+  coco_url: http://images.cocodataset.org/val2017/000000070774.jpg
+  flickr_url: http://farm6.staticflickr.com/5219/5517860224_7973e10013_z.jpg
+  width: 640
+  height: 425
+  n_objects: 12
+  license:
+    id: 5
+    name: Attribution-ShareAlike License
+    url: http://creativecommons.org/licenses/by-sa/2.0/
+  bytes: 195933
+  sha256: 2875fc00637b25e6a8308de0fa574072b49df8f0a588e56a18e34f27f25a01ed
