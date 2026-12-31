@@ -3,7 +3,7 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-12 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). First dev device test with the official models on the Smart 7 (2026-12-12): parity failed and the stressor/heat did not deliver their dose; both fixed in code (ADR-0021, ADR-0022), **device re-test pending**; no Phase 2 campaign data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 26 TBDs; RQ1 needs 3: the bound and heat target by dated rules, the MobileNet fp32 hash from the author's export lock; MobileNet int8 deferred, ADR-0022) · **Branch:** `phase2-rq1-rq2` (pushed; old `claude/*` names may be deleted on GitHub by the author) · **Audit:** `docs/phase2/status-audit.md`
+**Last updated:** 2026-12-31 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). First dev device test with the official models on the Smart 7 (2026-12-12): parity failed and the stressor/heat did not deliver their dose; both fixed in code (ADR-0021, ADR-0022), **device re-test pending**; no Phase 2 campaign data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 26 TBDs; RQ1 needs 3: the bound and heat target by dated rules, the MobileNet fp32 hash from the author's export lock; MobileNet int8 deferred, ADR-0022) · **Branch:** `phase2-rq1-rq2` (pushed; old `claude/*` names may be deleted on GitHub by the author) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
 Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
@@ -39,7 +39,8 @@ exist. **No Phase 2 data exists yet.**
 3. [ ] **Pilot and campaign (EXP-003 §10.3 steps 9–10, after 2b passes):** pilot (dev session 90) per device → `benchkit
    rq1-pilot-bounds` → bound and heat target into the protocol with a dated ADR-0019 amendment → `export-protocol`,
    rebuild → campaign s01–s08 on the Hot 8 and Smart 7 → `benchkit rq1-analyze`.
-   **First RQ1 results are promised to the co-author by 2026-12-31.**
+   **First RQ1 results are promised to the co-author by 2027-01-22** (moved from 2026-12-31 in the author's
+   2026-12-31 email, after the dev-test fixes).
 4. [x] **Official models in the adaptive app** (2026-12-10, ADR-0019): Phase 2 model registry from `protocol.json`
    `model_files`, SHA-256 check of every model file (campaign refuses a `null` hash), raw uint8 detector input with an
    input-quantisation check, classifier and detector tasks with outputs by index, inputs from `assets/inputs-phase2/`,
@@ -110,6 +111,12 @@ exist. **No Phase 2 data exists yet.**
   implementation of the official-model integration (`phase2_models.dart`, `benchkit export-models`, `models.json`). It
   is **not merged**: `phase2-rq1-rq2` carries its own implementation (`dc8f0cf`) plus the RQ2 work. Keep `9176b02` for
   reference only; do not merge it without reconciling the two.
+- **2026-12-31 · Update sent to the co-author by the author.** The 2026-12-31 date for the first RQ1 results is
+  missed. The email reported the three dev-test problems and their fixes (parity, stressor/heat dose, MobileNet int8
+  deferred) and gave **2027-01-22** as the new date. It did not mention the Phase 1 resize deviation (ADR-0021); tell
+  the co-author once the author decides on an erratum. A second note told the co-author that a researcher on
+  uncertainty modelling had offered to discuss RQ1 (by email for now; possibly a joint call after the RQ1 results)
+  and asked whether he is open to that.
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist

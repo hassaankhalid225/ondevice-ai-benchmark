@@ -3,6 +3,13 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2026-12-31: RQ1 results date moved to 2027-01-22
+
+### Changed
+- `docs/PROGRESS.md`, `docs/05-roadmap.md`: the first RQ1 results for the co-author move from 2026-12-31 to
+  2027-01-22. The device re-test (EXP-003 §10.3, R1–R6) has not run yet, so no campaign data exists. The author
+  told the co-author by email; the collaboration log records what was and was not reported.
+
 ## 2026-12-12: Smart 7 dev test reviewed; parity, stressor, heat and runner fixed (ADR-0021, ADR-0022)
 
 ### Data
