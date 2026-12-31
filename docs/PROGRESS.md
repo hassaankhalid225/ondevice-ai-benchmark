@@ -117,6 +117,9 @@ exist. **No Phase 2 data exists yet.**
   the co-author once the author decides on an erratum. A second note told the co-author that a researcher on
   uncertainty modelling had offered to discuss RQ1 (by email for now; possibly a joint call after the RQ1 results)
   and asked whether he is open to that.
+- **2026-12-31 · Co-author replied the same day.** The delay is fine ("take your time to make sure the experimental
+  setup is reliable"). He copied the uncertainty-modelling researcher into the thread and agreed to a joint call
+  once the first RQ1 results are available. Next: send the RQ1 results to both by 2027-01-22, then arrange the call.
 - Author order: **not yet confirmed**. Confirm it when the Overleaf project is created.
 
 ## Phase 2 checklist
