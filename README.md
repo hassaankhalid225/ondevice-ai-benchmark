@@ -76,7 +76,23 @@ make validate summarize compare figures
 
 ## Citation
 
-See [`CITATION.cff`](CITATION.cff) or use the archived Zenodo release DOI [`10.5281/zenodo.24128933`](https://doi.org/10.5281/zenodo.24128933):
+To cite the paper, use the corrected two-device version, release `v0.3.1-multidevice`. It has not been peer
+reviewed and has no DOI yet:
+
+```bibtex
+@misc{khalid2026flutter,
+  author       = {Khalid, Hassaan},
+  title        = {Flutter vs.\ Native Android for On-Device Inference: An Empirical Benchmark Across Entry-Tier Hardware},
+  year         = {2026},
+  month        = dec,
+  howpublished = {Manuscript, GitHub release v0.3.1-multidevice},
+  url          = {https://github.com/hassaankhalid225/ondevice-ai-benchmark/releases/tag/v0.3.1-multidevice}
+}
+```
+
+The Zenodo DOI [`10.5281/zenodo.24128933`](https://doi.org/10.5281/zenodo.24128933) archives the earlier
+single-device software release `v0.2.0-paper1` (paper title "...on Entry-Tier Hardware", with the same model caveat).
+Cite it only when you mean that version:
 
 ```bibtex
 @software{khalid2026ondevice,
@@ -88,6 +104,8 @@ See [`CITATION.cff`](CITATION.cff) or use the archived Zenodo release DOI [`10.5
   url     = {https://doi.org/10.5281/zenodo.24128933}
 }
 ```
+
+[`CITATION.cff`](CITATION.cff) carries both: the paper as `preferred-citation`, the archived software at the top level.
 
 ## License
 

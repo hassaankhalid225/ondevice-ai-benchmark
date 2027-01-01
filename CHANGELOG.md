@@ -3,6 +3,16 @@
 Format: newest first. One entry per working session. Describe *what* changed and *why*.
 Categories: Added / Changed / Fixed / Data / Paper / Decisions.
 
+## 2027-01-01: Phase 1 paper made citable (README, CITATION.cff)
+
+### Changed
+- `README.md` Citation section and `CITATION.cff`: the paper (corrected version `v0.3.1-multidevice`) is the
+  preferred citation. The Zenodo DOI `10.5281/zenodo.24128933` is labelled as the archive of the earlier
+  `v0.2.0-paper1` software release, which has a different title and the old model text. The paper itself is
+  unchanged.
+- `docs/PROGRESS.md`: the v0.3.1 release is still missing on GitHub; a PDF rebuilt from `75caf67` is with the
+  author for that release.
+
 ## 2026-12-31: RQ1 results date moved to 2027-01-22
 
 ### Changed

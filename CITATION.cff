@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this benchmark suite, please cite it as below."
+message: "To cite the paper, use preferred-citation (corrected version v0.3.1-multidevice). The DOI below archives the earlier v0.2.0-paper1 software release."
 title: "On-Device AI Benchmark: Flutter vs Native"
 authors:
   - family-names: Khalid
@@ -19,3 +19,15 @@ keywords:
   - LiteRT
   - TensorFlow Lite
   - benchmarking
+preferred-citation:
+  type: unpublished
+  title: "Flutter vs. Native Android for On-Device Inference: An Empirical Benchmark Across Entry-Tier Hardware"
+  authors:
+    - family-names: Khalid
+      given-names: Hassaan
+      affiliation: "Department of Software Engineering, University of Sargodha"
+      orcid: "https://orcid.org/0009-0002-4289-2011"
+  year: 2026
+  month: 12
+  url: "https://github.com/hassaankhalid225/ondevice-ai-benchmark/releases/tag/v0.3.1-multidevice"
+  notes: "Corrected two-device version (release v0.3.1-multidevice, commit 75caf67). Not peer reviewed."

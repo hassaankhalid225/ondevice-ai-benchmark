@@ -3,7 +3,7 @@
 > **Update this file at the end of every working session.** It is the first thing the next
 > person or agent reads. Keep "Next actions" concrete (a stranger should be able to start on it).
 
-**Last updated:** 2026-12-31 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). First dev device test with the official models on the Smart 7 (2026-12-12): parity failed and the stressor/heat did not deliver their dose; both fixed in code (ADR-0021, ADR-0022), **device re-test pending**; no Phase 2 campaign data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 26 TBDs; RQ1 needs 3: the bound and heat target by dated rules, the MobileNet fp32 hash from the author's export lock; MobileNet int8 deferred, ADR-0022) · **Branch:** `phase2-rq1-rq2` (pushed; old `claude/*` names may be deleted on GitHub by the author) · **Audit:** `docs/phase2/status-audit.md`
+**Last updated:** 2027-01-01 · **Current phase:** Phase 2 (self-adaptive extension). Three RQs (P2-RQ1 phenomenon, P2-RQ2 diagnosis, P2-RQ3 adaptation; ADR-0018). First dev device test with the official models on the Smart 7 (2026-12-12): parity failed and the stressor/heat did not deliver their dose; both fixed in code (ADR-0021, ADR-0022), **device re-test pending**; no Phase 2 campaign data yet · **Protocols:** v0.3.0 (Phase 1, frozen) · v2.0.0 (Phase 2, `protocol-adaptive.yaml`, **draft**, 26 TBDs; RQ1 needs 3: the bound and heat target by dated rules, the MobileNet fp32 hash from the author's export lock; MobileNet int8 deferred, ADR-0022) · **Branch:** `phase2-rq1-rq2` (pushed; old `claude/*` names may be deleted on GitHub by the author) · **Audit:** `docs/phase2/status-audit.md`
 
 ## Current focus
 Phase 1 is frozen at `v0.3.0-multidevice` (`afaa30a`; the tag `phase1-final` named in ADR-0011 was never created). The checksums of 604 frozen files are in
@@ -19,6 +19,13 @@ exist. **No Phase 2 data exists yet.**
    fast-forwarded to `75caf67` (README status points to v0.3.1 and states the model caveat; raw data unchanged).
    Tag `v0.3.1-multidevice` is created locally but **not yet on GitHub** (the cloud session cannot push tags): the
    author pushes it. Still open: a GitHub release / Zenodo version for v0.3.1 if wanted (author's decision).
+   **2027-01-01 (author needs to cite the paper elsewhere):** GitHub still has only the tags v0.1.0, v0.2.0 and
+   v0.3.0, so the README link to the v0.3.1 release is dead, and no corrected PDF is public (the only public PDF is
+   the v0.3.0 release asset). The agent rebuilt the PDF from `75caf67` (XeLaTeX + TeX Gyre as in v0.3.0; 13 pages;
+   no undefined references; sha256 `f60cc037b1830e9c761b1639797a73461bf34820b341fcd835bb91f5d473027f`) and gave
+   it to the author. README and `CITATION.cff` now cite the paper (`preferred-citation`) and say that the Zenodo
+   DOI is the v0.2.0 software archive. **Author:** create release `v0.3.1-multidevice` at `75caf67` with that
+   PDF; the same README/CITATION change then goes to `main`.
 1. [x] **Phase 2 model and RQ1 decisions** (ADR-0019, 2026-12-09, under delegation; **author to read**): official
    EfficientDet-Lite0 int8 only, MobileNetV3-Large ImageNet fp32 + int8, no QA; 50 + 100 COCO images by a fixed rule;
    RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
