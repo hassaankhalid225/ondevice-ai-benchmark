@@ -10,8 +10,9 @@ Categories: Added / Changed / Fixed / Data / Paper / Decisions.
   preferred citation. The Zenodo DOI `10.5281/zenodo.24128933` is labelled as the archive of the earlier
   `v0.2.0-paper1` software release, which has a different title and the old model text. The paper itself is
   unchanged.
-- `docs/PROGRESS.md`: the v0.3.1 release is still missing on GitHub; a PDF rebuilt from `75caf67` is with the
-  author for that release.
+- `docs/PROGRESS.md`: the author created release `v0.3.1-multidevice` (tag at `75caf67`) with a PDF rebuilt from
+  that commit. The Zenodo concept DOI is `10.5281/zenodo.24128932`; `…933` is the v0.2.0 version DOI (the file had
+  called `…933` the concept DOI).
 
 ## 2026-12-31: RQ1 results date moved to 2027-01-22
 

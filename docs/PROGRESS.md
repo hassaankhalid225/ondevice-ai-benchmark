@@ -24,8 +24,11 @@ exist. **No Phase 2 data exists yet.**
    the v0.3.0 release asset). The agent rebuilt the PDF from `75caf67` (XeLaTeX + TeX Gyre as in v0.3.0; 13 pages;
    no undefined references; sha256 `f60cc037b1830e9c761b1639797a73461bf34820b341fcd835bb91f5d473027f`) and gave
    it to the author. README and `CITATION.cff` now cite the paper (`preferred-citation`) and say that the Zenodo
-   DOI is the v0.2.0 software archive. **Author:** create release `v0.3.1-multidevice` at `75caf67` with that
-   PDF; the same README/CITATION change then goes to `main`.
+   DOI is the v0.2.0 software archive. **Release `v0.3.1-multidevice` created by the author on 2027-01-01
+   (12:40 UTC; tag at `75caf67`, marked Latest).** The PDF is linked in the release notes (a GitHub
+   user-attachment), not attached as a release asset. Zenodo (API, 2027-01-01): `10.5281/zenodo.24128933` is the
+   **version** DOI of `v0.2.0-paper1`; the concept DOI is `10.5281/zenodo.24128932`. Whether Zenodo made a version
+   for v0.3.1 was not checked (rate limit). Still open: the README/CITATION change on `main`.
 1. [x] **Phase 2 model and RQ1 decisions** (ADR-0019, 2026-12-09, under delegation; **author to read**): official
    EfficientDet-Lite0 int8 only, MobileNetV3-Large ImageNet fp32 + int8, no QA; 50 + 100 COCO images by a fixed rule;
    RQ1 configs, 200 iterations, 8 sessions, drift `swap_1_4`, 4 stressor threads, heat blocks last with a 30 °C start
@@ -171,7 +174,7 @@ exist. **No Phase 2 data exists yet.**
 - [x] Tag `v0.3.0-multidevice` (exists and is pushed, `afaa30a`); `phase1-final` added locally on 2026-11-22 (not pushed).
 - [ ] Create GitHub release for `v0.3.0-multidevice`.
 - [ ] arXiv `cs.SE` endorsement.
-- [ ] Upload Version 2 to Zenodo under concept DOI `10.5281/zenodo.24128933`.
+- [ ] Upload Version 2 to Zenodo under concept DOI `10.5281/zenodo.24128932` (`…933` is the v0.2.0 version DOI; corrected 2027-01-01).
 
 ## Data collected (Phase 2)
 - None. Phase 1 data: see the archive below.
@@ -199,7 +202,7 @@ Multi-device benchmark integration across physical **Infinix Hot 8** (`dev-infin
 5. [x] Package self-contained arXiv/Overleaf submission bundle (`paper_submission_bundle.zip`, 159.5 KB).
 6. [ ] Tag git commit as `v0.3.0-multidevice`, push to GitHub, and create release.
 7. [ ] Forward arXiv endorsement link to academic supervisor/contact for category `cs.SE`.
-8. [ ] Upload Version 2 to Zenodo under concept DOI `10.5281/zenodo.24128933`.
+8. [ ] Upload Version 2 to Zenodo under concept DOI `10.5281/zenodo.24128932` (`…933` is the v0.2.0 version DOI; corrected 2027-01-01).
 
 ### Phase checklist
 - [x] Phase 0 · Setup (2026-11-09)
